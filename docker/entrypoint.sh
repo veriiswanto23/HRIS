@@ -17,10 +17,15 @@ mkdir -p \
     bootstrap/cache
 chown -R www-data:www-data storage bootstrap/cache 2>/dev/null || true
 chmod -R ug+rwX storage bootstrap/cache 2>/dev/null || true
+chmod 775 storage storage/framework storage/framework/cache storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache 2>/dev/null || true
 
 if [ ! -f .env ] && [ -f .env.example ]; then
     cp .env.example .env
 fi
+
+# Bersihkan cache config/view lama agar VIEW_COMPILED_PATH & env terbaru selalu terbaca
+php artisan config:clear --no-interaction >/dev/null 2>&1 || true
+php artisan view:clear --no-interaction >/dev/null 2>&1 || true
 
 if [ -z "${APP_KEY:-}" ] && ! grep -q '^APP_KEY=base64:' .env 2>/dev/null; then
     php artisan key:generate --force --no-interaction || true
@@ -47,5 +52,6 @@ fi
 
 chown -R www-data:www-data storage bootstrap/cache 2>/dev/null || true
 chmod -R ug+rwX storage bootstrap/cache 2>/dev/null || true
+chmod 775 storage storage/framework storage/framework/cache storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache 2>/dev/null || true
 
 exec "$@"

@@ -21,6 +21,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      target: app
     container_name: hris_app
     restart: unless-stopped
     depends_on:
@@ -35,6 +36,7 @@ services:
       APP_TIMEZONE: Asia/Jakarta
       APP_LOCALE: id
       APP_FALLBACK_LOCALE: id
+      VIEW_COMPILED_PATH: /var/www/html/storage/framework/views
       DB_CONNECTION: pgsql
       DB_HOST: db
       DB_PORT: 5432
@@ -52,7 +54,10 @@ services:
       - "9000"
 
   nginx:
-    image: nginx:1.27-alpine
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: nginx
     container_name: hris_nginx
     restart: unless-stopped
     depends_on:
@@ -61,12 +66,12 @@ services:
       - "${APP_PORT:-8080}:80"
     volumes:
       - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro
-      - ./public:/var/www/html/public:ro
 
   scheduler:
     build:
       context: .
       dockerfile: Dockerfile
+      target: app
     container_name: hris_scheduler
     restart: unless-stopped
     depends_on:
@@ -79,6 +84,7 @@ services:
       APP_KEY: ${APP_KEY:-}
       APP_TIMEZONE: Asia/Jakarta
       APP_LOCALE: id
+      VIEW_COMPILED_PATH: /var/www/html/storage/framework/views
       DB_CONNECTION: pgsql
       DB_HOST: db
       DB_PORT: 5432

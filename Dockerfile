@@ -8,7 +8,13 @@ COPY public ./public
 COPY vite.config.js tsconfig.json ./
 RUN npm run build
 
-# Stage 2: PHP 8.3 FPM + Laravel Extensions
+# Stage 2: Nginx with static public files & compiled Vite assets (safe for fresh git clone)
+FROM nginx:1.27-alpine AS nginx
+COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+COPY public /var/www/html/public
+COPY --from=frontend-builder /app/public/build /var/www/html/public/build
+
+# Stage 3: PHP 8.3 FPM + Laravel Extensions
 FROM php:8.3-fpm-alpine AS app
 WORKDIR /var/www/html
 
@@ -45,13 +51,8 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 COPY . .
 COPY --from=frontend-builder /app/public/build ./public/build
 
-# Install PHP dependencies (production-safe + autoloader)
-RUN composer install --no-interaction --prefer-dist --optimize-autoloader
-
-# Permissions & entrypoint
-COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
-RUN chmod +x /usr/local/bin/entrypoint.sh \
-    && mkdir -p \
+# Prepare writable Laravel directories before composer/artisan scripts
+RUN mkdir -p \
         storage/framework/cache/data \
         storage/framework/sessions \
         storage/framework/views \
@@ -63,7 +64,18 @@ RUN chmod +x /usr/local/bin/entrypoint.sh \
         storage/app/private/company-branding \
         bootstrap/cache \
     && chown -R www-data:www-data storage bootstrap/cache \
-    && chmod -R ug+rwX storage bootstrap/cache
+    && chmod -R ug+rwX storage bootstrap/cache \
+    && chmod 775 storage storage/framework storage/framework/cache storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
+
+# Install PHP dependencies (production-safe + autoloader)
+RUN composer install --no-interaction --prefer-dist --optimize-autoloader
+
+# Permissions & entrypoint
+COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh \
+    && chown -R www-data:www-data storage bootstrap/cache \
+    && chmod -R ug+rwX storage bootstrap/cache \
+    && chmod 775 storage storage/framework storage/framework/cache storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
 
 # PHP production-friendly upload & timezone config
 RUN { \
