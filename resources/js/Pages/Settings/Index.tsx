@@ -210,7 +210,7 @@ export default function SettingsIndex({
         name: '',
         email: '',
         password: '',
-        role: 'karyawan',
+        role: 'teknisi_cam_gps',
         employee_id: '',
         is_active: true,
         must_change_password: true,
@@ -220,7 +220,7 @@ export default function SettingsIndex({
         custom_modules: [] as string[],
     });
 
-    const initialPermRole = 'supervisor';
+    const initialPermRole = 'control_room';
     const permForm = useForm({
         role: initialPermRole,
         modules: rolePermissions[initialPermRole] ?? ([] as string[]),
@@ -849,7 +849,7 @@ export default function SettingsIndex({
                                                     </div>
                                                 </td>
                                                 <td className="px-3 py-3 text-slate-600">
-                                                    {u.role === 'supervisor' ? (
+                                                    {u.role === 'control_room' || u.role === 'command_center' ? (
                                                         u.scope_labels.length > 0 ? (
                                                             <div className="flex flex-wrap gap-1">
                                                                 {u.scope_labels.map((label, i) => (
@@ -861,7 +861,7 @@ export default function SettingsIndex({
                                                         ) : (
                                                             <span className="text-[12px] text-rose-600">Belum diatur</span>
                                                         )
-                                                    ) : u.role === 'karyawan' ? (
+                                                    ) : u.role === 'teknisi_cam_gps' ? (
                                                         <span className="text-[12px] text-slate-500">Data sendiri</span>
                                                     ) : (
                                                         <span className="text-[12px] text-slate-500">Semua wilayah</span>
@@ -1452,10 +1452,10 @@ export default function SettingsIndex({
                             </select>
                         </Field>
 
-                        {userForm.data.role === 'supervisor' && (
+                        {(userForm.data.role === 'control_room' || userForm.data.role === 'command_center') && (
                             <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/50 p-4">
                                 <p className="text-[12.5px] font-semibold text-amber-900">
-                                    Cakupan Wilayah &amp; Site Supervisor
+                                    Cakupan Wilayah &amp; Site (Control Room / Command Center)
                                 </p>
                                 <div>
                                     <p className="mb-1.5 text-[11.5px] font-medium text-slate-600">Wilayah</p>

@@ -16,7 +16,7 @@ class AttendancePolicy
             return true;
         }
 
-        if ($user->hasRole(UserRole::SUPERVISOR)) {
+        if ($user->role->isScopedSupervisor()) {
             return Employee::visibleTo($user)->whereKey($record->employee_id)->exists();
         }
 
@@ -29,7 +29,7 @@ class AttendancePolicy
             return true;
         }
 
-        if ($user->hasRole(UserRole::SUPERVISOR)) {
+        if ($user->role->isScopedSupervisor()) {
             return Employee::visibleTo($user)->whereKey($record->employee_id)->exists();
         }
 
@@ -42,7 +42,7 @@ class AttendancePolicy
             return true;
         }
 
-        if ($user->hasRole(UserRole::SUPERVISOR)) {
+        if ($user->role->isScopedSupervisor()) {
             return Employee::visibleTo($user)->whereKey($correction->employee_id)->exists();
         }
 
@@ -55,7 +55,7 @@ class AttendancePolicy
             return true;
         }
 
-        if ($user->hasRole(UserRole::SUPERVISOR)) {
+        if ($user->role->isScopedSupervisor()) {
             // Supervisor tidak boleh menyetujui koreksinya sendiri
             if ($user->employee_id && (int) $user->employee_id === (int) $correction->employee_id) {
                 return false;

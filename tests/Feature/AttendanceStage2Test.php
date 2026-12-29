@@ -81,7 +81,7 @@ class AttendanceStage2Test extends TestCase
         $this->pos = Position::create(['department_id' => $this->dept->id, 'code' => 'TEK', 'name' => 'Teknisi', 'level' => 5]);
 
         $this->hr = User::create(['name' => 'HR', 'email' => 'hr2@test.local', 'password' => Hash::make('Secret123!'), 'role' => UserRole::HR, 'is_active' => true]);
-        $this->spvA = User::create(['name' => 'SPV A', 'email' => 'spva2@test.local', 'password' => Hash::make('Secret123!'), 'role' => UserRole::SUPERVISOR, 'is_active' => true]);
+        $this->spvA = User::create(['name' => 'SPV A', 'email' => 'spva2@test.local', 'password' => Hash::make('Secret123!'), 'role' => UserRole::COMMAND_CENTER, 'is_active' => true]);
 
         $this->siteA = Site::create([
             'region_id' => $this->regionA->id,
@@ -132,8 +132,8 @@ class AttendanceStage2Test extends TestCase
         $this->empA2 = $this->makeEmp('EMP-2A2', 'Karyawan A2', $this->officeA, $this->regionA, $this->siteA);
         $this->empB = $this->makeEmp('EMP-2B1', 'Karyawan B1', $this->officeB, $this->regionB, $this->siteB);
 
-        $this->empUserA = User::create(['name' => 'User A1', 'email' => 'a1@test.local', 'password' => Hash::make('Secret123!'), 'role' => UserRole::KARYAWAN, 'employee_id' => $this->empA->id, 'is_active' => true]);
-        $this->empUserB = User::create(['name' => 'User B1', 'email' => 'b1@test.local', 'password' => Hash::make('Secret123!'), 'role' => UserRole::KARYAWAN, 'employee_id' => $this->empB->id, 'is_active' => true]);
+        $this->empUserA = User::create(['name' => 'User A1', 'email' => 'a1@test.local', 'password' => Hash::make('Secret123!'), 'role' => UserRole::TEKNISI_CAM_GPS, 'employee_id' => $this->empA->id, 'is_active' => true]);
+        $this->empUserB = User::create(['name' => 'User B1', 'email' => 'b1@test.local', 'password' => Hash::make('Secret123!'), 'role' => UserRole::TEKNISI_CAM_GPS, 'employee_id' => $this->empB->id, 'is_active' => true]);
     }
 
     private function makeEmp(string $num, string $name, Office $o, Region $r, Site $s): Employee

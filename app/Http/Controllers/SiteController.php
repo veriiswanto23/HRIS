@@ -18,13 +18,13 @@ class SiteController extends Controller
     public function index(Request $request): Response
     {
         $user = $request->user();
-        abort_unless(! $user->hasRole(UserRole::KARYAWAN), 403);
+        abort_unless(! $user->role->isFieldEmployee(), 403);
 
         $query = Site::query()
             ->with(['region:id,office_id,code,name', 'region.office:id,code,name', 'supervisor:id,name,email'])
             ->withCount('activePlacements');
 
-        if ($user->hasRole(UserRole::SUPERVISOR)) {
+        if ($user->role->isScopedSupervisor()) {
             $visibleSiteIds = $user->effectiveVisibleSiteIds();
             $query->whereIn('id', empty($visibleSiteIds) ? [0] : $visibleSiteIds);
         }
@@ -45,7 +45,7 @@ class SiteController extends Controller
         return Inertia::render('Organization/Sites', [
             'sites' => $sites,
             'regions' => Region::with('office:id,name')->orderBy('name')->get(['id', 'office_id', 'code', 'name', 'is_active']),
-            'supervisors' => User::where('role', UserRole::SUPERVISOR->value)
+            'supervisors' => User::whereIn('role', [UserRole::CONTROL_ROOM->value, UserRole::COMMAND_CENTER->value])
                 ->where('is_active', true)
                 ->orderBy('name')
                 ->get(['id', 'name', 'email']),

@@ -36,8 +36,11 @@ export function roleBadgeTone(role: string): 'brand' | 'info' | 'warning' | 'suc
             return 'success';
         case 'finance':
             return 'info';
-        case 'supervisor':
+        case 'command_center':
             return 'warning';
+        case 'control_room':
+            return 'warning';
+        case 'teknisi_cam_gps':
         default:
             return 'neutral';
     }

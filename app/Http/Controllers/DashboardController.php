@@ -19,7 +19,7 @@ class DashboardController extends Controller
     {
         $user = $request->user();
 
-        if ($user->hasRole(UserRole::KARYAWAN)) {
+        if ($user->role->isFieldEmployee()) {
             $employee = $user->employee_id
                 ? Employee::with([
                     'department:id,code,name',

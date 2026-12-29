@@ -111,11 +111,11 @@ export default function EmployeeShow({
 
     return (
         <AppLayout
-            title={isOwnProfile && user?.role === 'karyawan' ? 'Profil Saya' : employee.full_name}
+            title={isOwnProfile && user?.role === 'teknisi_cam_gps' ? 'Profil Saya' : employee.full_name}
             subtitle={`${employee.employee_number} · ${employee.position?.name ?? '—'}`}
             actions={
                 <div className="flex items-center gap-2">
-                    {user?.role !== 'karyawan' && (
+                    {user?.role !== 'teknisi_cam_gps' && (
                         <Link href={route('employees.index')}>
                             <Button variant="secondary" size="sm">
                                 <ArrowLeft className="h-4 w-4" />

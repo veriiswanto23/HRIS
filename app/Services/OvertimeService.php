@@ -258,7 +258,7 @@ class OvertimeService
 
     public function hasSupervisorApprover(Employee $employee): bool
     {
-        return User::where('role', UserRole::SUPERVISOR->value)
+        return User::whereIn('role', [UserRole::CONTROL_ROOM->value, UserRole::COMMAND_CENTER->value])
             ->where('is_active', true)
             ->get()
             ->contains(fn (User $u) => Employee::visibleTo($u)->whereKey($employee->id)->exists()

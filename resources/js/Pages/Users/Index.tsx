@@ -53,7 +53,7 @@ export default function UsersIndex({
         name: '',
         email: '',
         password: '',
-        role: 'karyawan',
+        role: 'teknisi_cam_gps',
         employee_id: '',
         is_active: true,
         must_change_password: true,
@@ -186,7 +186,7 @@ export default function UsersIndex({
                                             <Badge tone={roleBadgeTone(u.role)}>{u.role_label}</Badge>
                                         </td>
                                         <td className="px-5 py-3.5 text-slate-600">
-                                            {u.role === 'supervisor' ? (
+                                            {u.role === 'control_room' || u.role === 'command_center' ? (
                                                 u.scope_labels.length > 0 ? (
                                                     <div className="flex flex-wrap gap-1">
                                                         {u.scope_labels.map((label, i) => (
@@ -198,7 +198,7 @@ export default function UsersIndex({
                                                 ) : (
                                                     <span className="text-[12px] text-rose-600">Belum diatur</span>
                                                 )
-                                            ) : u.role === 'karyawan' ? (
+                                            ) : u.role === 'teknisi_cam_gps' ? (
                                                 <span className="text-[12px] text-slate-500">Hanya data pribadi</span>
                                             ) : (
                                                 <span className="text-[12px] text-slate-500">Seluruh wilayah</span>
@@ -301,10 +301,10 @@ export default function UsersIndex({
                         </select>
                     </Field>
 
-                    {data.role === 'supervisor' && (
+                    {(data.role === 'control_room' || data.role === 'command_center') && (
                         <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/50 p-4">
                             <p className="text-[13px] font-semibold text-amber-900">
-                                Cakupan Akses Supervisor (Wilayah dan/atau Site)
+                                Cakupan Akses Control Room / Command Center (Wilayah dan/atau Site)
                             </p>
                             <p className="text-[12px] text-amber-800/80">
                                 Pilih satu atau lebih Wilayah (mencakup semua site di dalamnya) atau Site tertentu saja.

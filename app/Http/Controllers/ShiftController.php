@@ -17,13 +17,13 @@ class ShiftController extends Controller
     public function index(Request $request): Response
     {
         $user = $request->user();
-        abort_unless(! $user->hasRole(UserRole::KARYAWAN), 403);
+        abort_unless(! $user->role->isFieldEmployee(), 403);
 
         $siteFilter = $request->integer('site_id') ?: null;
 
         $query = Shift::query()->with('site:id,code,name');
 
-        if ($user->hasRole(UserRole::SUPERVISOR)) {
+        if ($user->role->isScopedSupervisor()) {
             $visibleSiteIds = $user->effectiveVisibleSiteIds();
             $query->where(function ($q) use ($visibleSiteIds) {
                 $q->whereNull('site_id');
@@ -41,7 +41,7 @@ class ShiftController extends Controller
             ->withQueryString();
 
         $sitesQuery = Site::orderBy('name');
-        if ($user->hasRole(UserRole::SUPERVISOR)) {
+        if ($user->role->isScopedSupervisor()) {
             $ids = $user->effectiveVisibleSiteIds();
             $sitesQuery->whereIn('id', empty($ids) ? [0] : $ids);
         }

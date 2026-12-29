@@ -151,13 +151,15 @@ class Stage4And5Seeder extends Seeder
             return;
         }
 
-        // 5. Data Development [CONTOH]: Tunjangan Daerah per Wilayah
+        // 5. Data Development [CONTOH]: Tunjangan Daerah per Wilayah (10 lokasi kerja)
         foreach (Region::all() as $reg) {
             $amt = match ($reg->code) {
-                'WIL-JABO' => 500000,
-                'WIL-JABAR' => 350000,
-                'WIL-JATIM' => 400000,
-                'WIL-KALTENG' => 1250000,
+                'WIL-KR' => 0,
+                'WIL-TLPG-PRK', 'WIL-TLPG-GRS' => 400000,
+                'WIL-TLPG-BWI' => 450000,
+                'WIL-TLPG-MGS', 'WIL-IT-MGS' => 600000,
+                'WIL-TLPG-LBK', 'WIL-TLPG-BMA' => 750000,
+                'WIL-IT-MME', 'WIL-IT-TNU' => 1000000,
                 default => 0,
             };
             RegionalAllowance::firstOrCreate(

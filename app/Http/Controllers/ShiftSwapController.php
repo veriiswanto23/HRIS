@@ -35,10 +35,10 @@ class ShiftSwapController extends Controller
             'reviewer:id,name',
         ]);
 
-        if ($user->hasRole(UserRole::KARYAWAN)) {
+        if ($user->role->isFieldEmployee()) {
             $empId = $user->employee_id ?? 0;
             $query->where(fn ($q) => $q->where('requester_employee_id', $empId)->orWhere('target_employee_id', $empId));
-        } elseif ($user->hasRole(UserRole::SUPERVISOR)) {
+        } elseif ($user->role->isScopedSupervisor()) {
             $visibleIds = Employee::visibleTo($user)->pluck('id')->all();
             $query->whereIn('requester_employee_id', empty($visibleIds) ? [0] : $visibleIds);
         }
@@ -72,7 +72,7 @@ class ShiftSwapController extends Controller
             'swaps' => $swaps,
             'myUpcomingRosters' => $myUpcomingRosters,
             'colleagueRosters' => $colleagueRosters,
-            'canApprove' => $user->hasRole(UserRole::SUPER_ADMIN, UserRole::HR, UserRole::SUPERVISOR),
+            'canApprove' => $user->hasRole(UserRole::SUPER_ADMIN, UserRole::HR, UserRole::CONTROL_ROOM, UserRole::COMMAND_CENTER),
         ]);
     }
 
@@ -117,9 +117,9 @@ class ShiftSwapController extends Controller
     public function review(Request $request, ShiftSwap $shiftSwap): RedirectResponse
     {
         $user = $request->user();
-        abort_unless($user->hasRole(UserRole::SUPER_ADMIN, UserRole::HR, UserRole::SUPERVISOR), 403);
+        abort_unless($user->hasRole(UserRole::SUPER_ADMIN, UserRole::HR, UserRole::CONTROL_ROOM, UserRole::COMMAND_CENTER), 403);
 
-        if ($user->hasRole(UserRole::SUPERVISOR)) {
+        if ($user->role->isScopedSupervisor()) {
             $canSeeRequester = Employee::visibleTo($user)->whereKey($shiftSwap->requester_employee_id)->exists();
             abort_unless($canSeeRequester, 403, 'Pengajuan tukar shift ini di luar wilayah/site Anda.');
 

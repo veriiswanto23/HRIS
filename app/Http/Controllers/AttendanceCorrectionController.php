@@ -35,9 +35,9 @@ class AttendanceCorrectionController extends Controller
             'reviewer:id,name',
         ]);
 
-        if ($user->hasRole(UserRole::KARYAWAN)) {
+        if ($user->role->isFieldEmployee()) {
             $query->where('employee_id', $user->employee_id ?? 0);
-        } elseif ($user->hasRole(UserRole::SUPERVISOR)) {
+        } elseif ($user->role->isScopedSupervisor()) {
             $visibleIds = Employee::visibleTo($user)->pluck('id')->all();
             $query->whereIn('employee_id', empty($visibleIds) ? [0] : $visibleIds);
         }
@@ -67,7 +67,7 @@ class AttendanceCorrectionController extends Controller
         return Inertia::render('Attendance/Corrections', [
             'corrections' => $corrections,
             'canSubmit' => $user->employee_id !== null,
-            'canReview' => $user->hasRole(UserRole::SUPER_ADMIN, UserRole::HR, UserRole::SUPERVISOR),
+            'canReview' => $user->hasRole(UserRole::SUPER_ADMIN, UserRole::HR, UserRole::CONTROL_ROOM, UserRole::COMMAND_CENTER),
         ]);
     }
 

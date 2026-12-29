@@ -68,9 +68,9 @@ class LeaveRequestController extends Controller
             'approvalLogs.approver:id,name',
         ]);
 
-        if ($user->hasRole(UserRole::KARYAWAN)) {
+        if ($user->role->isFieldEmployee()) {
             $query->where('employee_id', $user->employee_id ?? 0);
-        } elseif ($user->hasRole(UserRole::SUPERVISOR)) {
+        } elseif ($user->role->isScopedSupervisor()) {
             $visibleIds = Employee::visibleTo($user)->pluck('id')->all();
             $query->whereIn('employee_id', empty($visibleIds) ? [0] : $visibleIds);
         }
@@ -200,7 +200,7 @@ class LeaveRequestController extends Controller
             'success',
             $asDraft
                 ? 'Draft pengajuan cuti/izin berhasil disimpan.'
-                : 'Pengajuan berhasil dikirim untuk persetujuan '.($initialStep === 'supervisor' ? 'Supervisor.' : 'HR.'),
+                : 'Pengajuan berhasil dikirim untuk persetujuan '.($initialStep === 'supervisor' ? 'Control Room / Command Center.' : 'HR.'),
         );
     }
 
@@ -286,7 +286,7 @@ class LeaveRequestController extends Controller
         $user = $request->user();
         $isOwner = $user->employee_id && (int) $user->employee_id === (int) $leaveRequest->employee_id;
         $isHrOrAdmin = $user->hasRole(UserRole::SUPER_ADMIN, UserRole::HR);
-        $isSpvInScope = $user->hasRole(UserRole::SUPERVISOR)
+        $isSpvInScope = $user->role->isScopedSupervisor()
             && Employee::visibleTo($user)->whereKey($leaveRequest->employee_id)->exists();
 
         abort_unless($isOwner || $isHrOrAdmin || $isSpvInScope, 403, 'Anda tidak berhak membuka lampiran ini.');
@@ -317,13 +317,13 @@ class LeaveRequestController extends Controller
             ->where('end_date', '>=', $today)
             ->where('start_date', '<=', $in30Days);
 
-        if ($user->hasRole(UserRole::KARYAWAN) && $user->employee_id) {
+        if ($user->role->isFieldEmployee() && $user->employee_id) {
             $myEmp = Employee::with('activePlacement')->find($user->employee_id);
             $mySiteId = $myEmp?->activePlacement?->site_id;
             $query->whereHas('employee.activePlacement', fn ($pq) => $mySiteId
                 ? $pq->where('site_id', $mySiteId)
                 : $pq->where('office_id', $myEmp?->activePlacement?->office_id ?? 0));
-        } elseif ($user->hasRole(UserRole::SUPERVISOR)) {
+        } elseif ($user->role->isScopedSupervisor()) {
             $visibleIds = Employee::visibleTo($user)->pluck('id')->all();
             $query->whereIn('employee_id', empty($visibleIds) ? [0] : $visibleIds);
         }
@@ -358,7 +358,7 @@ class LeaveRequestController extends Controller
         }
 
         if ($r->current_step === 'supervisor') {
-            return $user->hasRole(UserRole::SUPERVISOR)
+            return $user->role->isScopedSupervisor()
                 && Employee::visibleTo($user)->whereKey($r->employee_id)->exists();
         }
 

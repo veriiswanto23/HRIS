@@ -14,7 +14,7 @@ class OfficeController extends Controller
 {
     public function index(Request $request): Response
     {
-        abort_unless(! $request->user()->hasRole('karyawan'), 403);
+        abort_unless(! $request->user()->role->isFieldEmployee(), 403);
 
         $offices = Office::query()
             ->withCount(['regions', 'activePlacements'])

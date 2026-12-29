@@ -87,7 +87,7 @@ class LeaveOvertimeStage3Test extends TestCase
         $this->pos = Position::create(['department_id' => $this->dept->id, 'code' => 'TEK', 'name' => 'Teknisi', 'level' => 5]);
 
         $this->hr = User::create(['name' => 'HR', 'email' => 'hr3@test.local', 'password' => Hash::make('Secret123!'), 'role' => UserRole::HR, 'is_active' => true]);
-        $this->spvA = User::create(['name' => 'SPV A', 'email' => 'spva3@test.local', 'password' => Hash::make('Secret123!'), 'role' => UserRole::SUPERVISOR, 'is_active' => true]);
+        $this->spvA = User::create(['name' => 'SPV A', 'email' => 'spva3@test.local', 'password' => Hash::make('Secret123!'), 'role' => UserRole::COMMAND_CENTER, 'is_active' => true]);
 
         $this->siteA = Site::create(['region_id' => $this->regionA->id, 'code' => 'SITE-A', 'name' => 'Site A', 'address' => 'Jl. A', 'latitude' => -6.2, 'longitude' => 106.8, 'attendance_radius_meters' => 150, 'supervisor_user_id' => $this->spvA->id]);
         $this->siteB = Site::create(['region_id' => $this->regionB->id, 'code' => 'SITE-B', 'name' => 'Site B', 'address' => 'Jl. B', 'latitude' => -7.2, 'longitude' => 112.7, 'attendance_radius_meters' => 150]);
@@ -141,9 +141,9 @@ class LeaveOvertimeStage3Test extends TestCase
         // Karyawan Wilayah B
         $this->empB = $this->makeEmp('EMP-3B', 'Karyawan B', '2024-01-01', $this->officeB, $this->regionB, $this->siteB);
 
-        $this->empUserA = User::create(['name' => 'User 3A', 'email' => 'u3a@test.local', 'password' => Hash::make('Secret123!'), 'role' => UserRole::KARYAWAN, 'employee_id' => $this->empA->id, 'is_active' => true]);
-        $this->empUserNew = User::create(['name' => 'User 3NEW', 'email' => 'u3n@test.local', 'password' => Hash::make('Secret123!'), 'role' => UserRole::KARYAWAN, 'employee_id' => $this->empNew->id, 'is_active' => true]);
-        $this->empUserB = User::create(['name' => 'User 3B', 'email' => 'u3b@test.local', 'password' => Hash::make('Secret123!'), 'role' => UserRole::KARYAWAN, 'employee_id' => $this->empB->id, 'is_active' => true]);
+        $this->empUserA = User::create(['name' => 'User 3A', 'email' => 'u3a@test.local', 'password' => Hash::make('Secret123!'), 'role' => UserRole::TEKNISI_CAM_GPS, 'employee_id' => $this->empA->id, 'is_active' => true]);
+        $this->empUserNew = User::create(['name' => 'User 3NEW', 'email' => 'u3n@test.local', 'password' => Hash::make('Secret123!'), 'role' => UserRole::TEKNISI_CAM_GPS, 'employee_id' => $this->empNew->id, 'is_active' => true]);
+        $this->empUserB = User::create(['name' => 'User 3B', 'email' => 'u3b@test.local', 'password' => Hash::make('Secret123!'), 'role' => UserRole::TEKNISI_CAM_GPS, 'employee_id' => $this->empB->id, 'is_active' => true]);
     }
 
     protected function tearDown(): void

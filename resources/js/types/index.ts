@@ -1,4 +1,10 @@
-export type UserRole = 'super_admin' | 'hr' | 'finance' | 'supervisor' | 'karyawan';
+export type UserRole =
+    | 'super_admin'
+    | 'hr'
+    | 'finance'
+    | 'teknisi_cam_gps'
+    | 'control_room'
+    | 'command_center';
 
 export interface AuthPermissions {
     can_manage_organization: boolean;

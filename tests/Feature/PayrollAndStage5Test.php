@@ -178,9 +178,9 @@ class PayrollAndStage5Test extends TestCase
         $this->superAdmin = User::create([...$baseUser, 'name' => 'Admin', 'email' => 'admin@test.internal', 'role' => UserRole::SUPER_ADMIN]);
         $this->hr = User::create([...$baseUser, 'name' => 'HR', 'email' => 'hr@test.internal', 'role' => UserRole::HR]);
         $this->finance = User::create([...$baseUser, 'name' => 'Finance', 'email' => 'fin@test.internal', 'role' => UserRole::FINANCE]);
-        $this->supervisor = User::create([...$baseUser, 'name' => 'SPV', 'email' => 'spv@test.internal', 'role' => UserRole::SUPERVISOR]);
-        $this->empUserA = User::create([...$baseUser, 'name' => 'User A', 'email' => 'a@test.internal', 'role' => UserRole::KARYAWAN, 'employee_id' => $this->empA->id]);
-        $this->empUserB = User::create([...$baseUser, 'name' => 'User B', 'email' => 'b@test.internal', 'role' => UserRole::KARYAWAN, 'employee_id' => $this->empB->id]);
+        $this->supervisor = User::create([...$baseUser, 'name' => 'SPV', 'email' => 'spv@test.internal', 'role' => UserRole::COMMAND_CENTER]);
+        $this->empUserA = User::create([...$baseUser, 'name' => 'User A', 'email' => 'a@test.internal', 'role' => UserRole::TEKNISI_CAM_GPS, 'employee_id' => $this->empA->id]);
+        $this->empUserB = User::create([...$baseUser, 'name' => 'User B', 'email' => 'b@test.internal', 'role' => UserRole::TEKNISI_CAM_GPS, 'employee_id' => $this->empB->id]);
     }
 
     public function test_calculator_case_1_normal_full_month_half_up_exact_rupiah(): void
@@ -620,7 +620,7 @@ class PayrollAndStage5Test extends TestCase
 
         // HR & Finance dilarang membuka tab permission atau mengubah permission role
         $this->actingAs($this->hr)
-            ->post(route('settings.permissions.role.update'), ['role' => 'supervisor', 'modules' => ['dashboard']])
+            ->post(route('settings.permissions.role.update'), ['role' => 'command_center', 'modules' => ['dashboard']])
             ->assertForbidden();
         $this->actingAs($this->hr)
             ->get(route('settings.index', ['tab' => 'permission']))
@@ -632,7 +632,7 @@ class PayrollAndStage5Test extends TestCase
         // Super Admin memberikan modul payroll & reports ke role supervisor
         $this->actingAs($this->superAdmin)
             ->post(route('settings.permissions.role.update'), [
-                'role' => 'supervisor',
+                'role' => 'command_center',
                 'modules' => ['dashboard', 'reports', 'payroll'],
             ])
             ->assertRedirect();
@@ -723,5 +723,46 @@ class PayrollAndStage5Test extends TestCase
         $certRes = $this->actingAs($this->empUserA)->get(route('employees.certificate.pdf', $this->empA->id));
         $certRes->assertOk();
         $this->assertStringContainsString('application/pdf', (string) $certRes->headers->get('Content-Type'));
+    }
+
+    public function test_seeder_loads_10_regions_and_6_roles(): void
+    {
+        $this->seed(\Database\Seeders\DatabaseSeeder::class);
+        $this->seed(\Database\Seeders\Stage2Seeder::class);
+        $this->seed(\Database\Seeders\Stage3Seeder::class);
+        $this->seed(\Database\Seeders\Stage4And5Seeder::class);
+
+        $expectedRegions = [
+            'Kantor Regional',
+            'Terminal LPG Tj. Perak',
+            'Terminal LPG MEM Gresik',
+            'Terminal LPG Banyuwangi',
+            'Terminal LPG Manggis',
+            'Terminal LPG Bima',
+            'Terminal LPG Lombok',
+            'Integrated Terminal Manggis',
+            'Integrated Terminal Maumere',
+            'Integrated Terminal Tenau',
+        ];
+
+        $seededNames = Region::pluck('name')->all();
+        foreach ($expectedRegions as $name) {
+            $this->assertContains($name, $seededNames, "Wilayah {$name} tidak ditemukan di seeder.");
+        }
+
+        $expectedRoles = [
+            'super_admin',
+            'hr',
+            'finance',
+            'teknisi_cam_gps',
+            'control_room',
+            'command_center',
+        ];
+        $this->assertSame($expectedRoles, UserRole::values());
+
+        $seededRoles = User::pluck('role')->map(fn ($r) => $r->value)->unique()->all();
+        foreach ($expectedRoles as $role) {
+            $this->assertContains($role, $seededRoles, "Role {$role} belum memiliki akun seed.");
+        }
     }
 }

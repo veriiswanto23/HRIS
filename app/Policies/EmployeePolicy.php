@@ -14,7 +14,8 @@ class EmployeePolicy
             UserRole::SUPER_ADMIN,
             UserRole::HR,
             UserRole::FINANCE,
-            UserRole::SUPERVISOR,
+            UserRole::CONTROL_ROOM,
+            UserRole::COMMAND_CENTER,
         ], true);
     }
 
@@ -24,7 +25,7 @@ class EmployeePolicy
             return true;
         }
 
-        if ($user->role === UserRole::SUPERVISOR) {
+        if ($user->role->isScopedSupervisor()) {
             return Employee::query()
                 ->withTrashed()
                 ->visibleTo($user)

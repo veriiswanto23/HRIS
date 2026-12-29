@@ -112,7 +112,7 @@ export default function AppLayout({
             icon: LayoutDashboard,
         });
     }
-    if (user?.role === 'karyawan') {
+    if (user?.role === 'teknisi_cam_gps') {
         mainItems.push({
             label: 'Profil Saya',
             href: route('profile.show'),
@@ -142,7 +142,7 @@ export default function AppLayout({
             exact: true,
         });
     }
-    if (user && user.role !== 'karyawan' && hasModule('attendance_monitoring')) {
+    if (user && user.role !== 'teknisi_cam_gps' && hasModule('attendance_monitoring')) {
         attendanceItems.push({
             label: 'Monitoring Kehadiran',
             href: route('attendance.monitoring'),
@@ -158,7 +158,7 @@ export default function AppLayout({
             icon: CalendarDays,
         });
     }
-    if (user && user.role !== 'karyawan' && hasModule('shifts')) {
+    if (user && user.role !== 'teknisi_cam_gps' && hasModule('shifts')) {
         attendanceItems.push({
             label: 'Master Shift',
             href: route('shifts.index'),
@@ -182,7 +182,7 @@ export default function AppLayout({
             icon: ArrowLeftRight,
         });
     }
-    if (user && user.role !== 'karyawan' && hasModule('attendance_recap')) {
+    if (user && user.role !== 'teknisi_cam_gps' && hasModule('attendance_recap')) {
         attendanceItems.push({
             label: 'Rekap & Ekspor Excel',
             href: route('attendance.recap'),
@@ -232,7 +232,7 @@ export default function AppLayout({
             icon: CalendarDays,
         });
     }
-    if (user && user.role !== 'karyawan' && hasModule('leave_types')) {
+    if (user && user.role !== 'teknisi_cam_gps' && hasModule('leave_types')) {
         leaveItems.push({
             label: 'Jenis Cuti & Izin',
             href: route('leave-types.index'),
@@ -313,7 +313,7 @@ export default function AppLayout({
         });
     }
 
-    if (user && user.role !== 'karyawan' && hasModule('organization')) {
+    if (user && user.role !== 'teknisi_cam_gps' && hasModule('organization')) {
         navGroups.push({
             title: 'Master Organisasi',
             items: [
@@ -630,7 +630,7 @@ export default function AppLayout({
                     <main
                         className={cn(
                             'mx-auto w-full max-w-[1360px] flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-6',
-                            user?.role === 'karyawan' && 'pb-24 lg:pb-6',
+                            user?.role === 'teknisi_cam_gps' && 'pb-24 lg:pb-6',
                         )}
                     >
                         {(showSuccess || showError || showWarning) && (
@@ -664,14 +664,14 @@ export default function AppLayout({
                     <footer
                         className={cn(
                             'border-t border-slate-200/70 px-4 py-3.5 text-center text-[12px] text-slate-400 sm:px-6 lg:px-8',
-                            user?.role === 'karyawan' && 'hidden lg:block',
+                            user?.role === 'teknisi_cam_gps' && 'hidden lg:block',
                         )}
                     >
                         HRIS Internal · Data contoh development ditandai <span className="font-medium">[CONTOH]</span> · Zona waktu Asia/Jakarta
                     </footer>
 
                     {/* Mobile Bottom Navigation Bar — khusus POV Karyawan (mobile-first) */}
-                    {user?.role === 'karyawan' && (
+                    {user?.role === 'teknisi_cam_gps' && (
                         <nav
                             className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(15,23,42,0.06)] backdrop-blur-md lg:hidden"
                             aria-label="Navigasi bawah karyawan"

@@ -107,7 +107,7 @@ class User extends Authenticatable
      */
     public function managedRegionIds(): array
     {
-        if (! $this->hasRole(UserRole::SUPERVISOR)) {
+        if (! $this->role->isScopedSupervisor()) {
             return [];
         }
 
@@ -128,7 +128,7 @@ class User extends Authenticatable
      */
     public function managedSiteIds(): array
     {
-        if (! $this->hasRole(UserRole::SUPERVISOR)) {
+        if (! $this->role->isScopedSupervisor()) {
             return [];
         }
 
@@ -158,7 +158,7 @@ class User extends Authenticatable
             return Site::pluck('id')->map(fn ($id) => (int) $id)->all();
         }
 
-        if (! $this->hasRole(UserRole::SUPERVISOR)) {
+        if (! $this->role->isScopedSupervisor()) {
             return [];
         }
 

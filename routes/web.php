@@ -79,7 +79,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/koreksi/{correction}/lampiran', [AttendanceCorrectionController::class, 'attachment'])->name('corrections.attachment');
             Route::post('/koreksi/{correction}/review', [AttendanceCorrectionController::class, 'review'])->name('corrections.review');
 
-            Route::middleware('role:super_admin,hr,finance,supervisor')->group(function () {
+            Route::middleware('role:super_admin,hr,finance,control_room,command_center')->group(function () {
                 Route::get('/monitoring', [AttendanceController::class, 'monitoring'])->name('attendance.monitoring');
                 Route::post('/{record}/review', [AttendanceController::class, 'review'])->name('attendance.review');
                 Route::get('/rekap', [AttendanceController::class, 'recap'])->name('attendance.recap');
@@ -103,7 +103,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/kalender-tim', [LeaveRequestController::class, 'teamCalendar'])->name('leaves.calendar');
             Route::get('/hari-libur', [HolidayController::class, 'index'])->name('holidays.index');
 
-            Route::middleware('role:super_admin,hr,finance,supervisor')->group(function () {
+            Route::middleware('role:super_admin,hr,finance,control_room,command_center')->group(function () {
                 Route::get('/jenis', [LeaveTypeController::class, 'index'])->name('leave-types.index');
                 Route::post('/jenis', [LeaveTypeController::class, 'store'])->name('leave-types.store');
                 Route::put('/jenis/{leaveType}', [LeaveTypeController::class, 'update'])->name('leave-types.update');
@@ -122,7 +122,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         });
 
         // Master Organisasi (baca untuk semua selain karyawan; ubah hanya super_admin/hr)
-        Route::middleware('role:super_admin,hr,finance,supervisor')->prefix('organisasi')->group(function () {
+        Route::middleware('role:super_admin,hr,finance,control_room,command_center')->prefix('organisasi')->group(function () {
             Route::get('/kantor', [OfficeController::class, 'index'])->name('offices.index');
             Route::post('/kantor', [OfficeController::class, 'store'])->name('offices.store');
             Route::put('/kantor/{office}', [OfficeController::class, 'update'])->name('offices.update');

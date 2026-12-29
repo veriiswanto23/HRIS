@@ -74,7 +74,7 @@ class EmployeeController extends Controller
         $regionsQuery = Region::orderBy('name');
         $sitesQuery = Site::orderBy('name');
 
-        if ($user->hasRole(UserRole::SUPERVISOR)) {
+        if ($user->role->isScopedSupervisor()) {
             $visibleSiteIds = $user->effectiveVisibleSiteIds();
             $sitesQuery->whereIn('id', empty($visibleSiteIds) ? [0] : $visibleSiteIds);
 

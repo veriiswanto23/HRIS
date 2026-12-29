@@ -96,7 +96,7 @@ class RosterController extends Controller
         $sitesQuery = Site::orderBy('name');
         $shiftsQuery = Shift::where('is_active', true)->orderBy('start_time');
 
-        if ($user->hasRole(UserRole::SUPERVISOR)) {
+        if ($user->role->isScopedSupervisor()) {
             $visibleSiteIds = $user->effectiveVisibleSiteIds();
             $sitesQuery->whereIn('id', empty($visibleSiteIds) ? [0] : $visibleSiteIds);
             $shiftsQuery->where(function ($q) use ($visibleSiteIds) {
@@ -112,19 +112,19 @@ class RosterController extends Controller
             'weekEnd' => $weekEnd->toDateString(),
             'days' => $days,
             'grid' => $grid,
-            'sites' => $user->hasRole(UserRole::KARYAWAN) ? [] : $sitesQuery->get(['id', 'code', 'name']),
+            'sites' => $user->role->isFieldEmployee() ? [] : $sitesQuery->get(['id', 'code', 'name']),
             'shifts' => $shiftsQuery->get(['id', 'site_id', 'code', 'name', 'start_time', 'end_time', 'is_overnight']),
             'filters' => [
                 'site_id' => $siteId,
             ],
-            'canManage' => $user->hasRole(UserRole::SUPER_ADMIN, UserRole::HR, UserRole::SUPERVISOR),
+            'canManage' => $user->hasRole(UserRole::SUPER_ADMIN, UserRole::HR, UserRole::CONTROL_ROOM, UserRole::COMMAND_CENTER),
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
         $user = $request->user();
-        abort_unless($user->hasRole(UserRole::SUPER_ADMIN, UserRole::HR, UserRole::SUPERVISOR), 403);
+        abort_unless($user->hasRole(UserRole::SUPER_ADMIN, UserRole::HR, UserRole::CONTROL_ROOM, UserRole::COMMAND_CENTER), 403);
 
         $validated = $request->validate([
             'employee_id' => ['required', 'exists:employees,id'],
@@ -173,7 +173,7 @@ class RosterController extends Controller
     public function copyPreviousWeek(Request $request): RedirectResponse
     {
         $user = $request->user();
-        abort_unless($user->hasRole(UserRole::SUPER_ADMIN, UserRole::HR, UserRole::SUPERVISOR), 403);
+        abort_unless($user->hasRole(UserRole::SUPER_ADMIN, UserRole::HR, UserRole::CONTROL_ROOM, UserRole::COMMAND_CENTER), 403);
 
         $validated = $request->validate([
             'target_week_start' => ['required', 'date'],

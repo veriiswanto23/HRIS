@@ -96,7 +96,7 @@ class HrisFoundationTest extends TestCase
             'name' => 'Supervisor Wilayah A',
             'email' => 'spv.a@test.local',
             'password' => Hash::make('Secret123!'),
-            'role' => UserRole::SUPERVISOR,
+            'role' => UserRole::COMMAND_CENTER,
             'is_active' => true,
         ]);
 
@@ -104,7 +104,7 @@ class HrisFoundationTest extends TestCase
             'name' => 'Supervisor Site A1',
             'email' => 'spv.a1@test.local',
             'password' => Hash::make('Secret123!'),
-            'role' => UserRole::SUPERVISOR,
+            'role' => UserRole::COMMAND_CENTER,
             'is_active' => true,
         ]);
 
@@ -245,7 +245,7 @@ class HrisFoundationTest extends TestCase
             'name' => 'Uji Sensitif',
             'email' => 'emp.sens@test.local',
             'password' => Hash::make('Secret123!'),
-            'role' => UserRole::KARYAWAN,
+            'role' => UserRole::TEKNISI_CAM_GPS,
             'employee_id' => $emp->id,
             'is_active' => true,
         ]);

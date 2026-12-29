@@ -114,7 +114,7 @@ class UserController extends Controller
                 'must_change_password' => $validated['must_change_password'] ?? true,
             ]);
 
-            if ($user->hasRole(UserRole::SUPERVISOR)) {
+            if ($user->role->isScopedSupervisor()) {
                 $this->syncSupervisorScopes($user, $validated['region_ids'] ?? [], $validated['site_ids'] ?? []);
             }
 
@@ -202,7 +202,7 @@ class UserController extends Controller
 
             $user->update($payload);
 
-            if ($user->hasRole(UserRole::SUPERVISOR)) {
+            if ($user->role->isScopedSupervisor()) {
                 $this->syncSupervisorScopes($user, $validated['region_ids'] ?? [], $validated['site_ids'] ?? []);
             } else {
                 $user->supervisorScopes()->delete();
@@ -229,8 +229,8 @@ class UserController extends Controller
                     'role' => $user->role->value,
                     'employee_id' => $user->employee_id,
                     'is_active' => $user->is_active,
-                    'region_ids' => $user->hasRole(UserRole::SUPERVISOR) ? ($validated['region_ids'] ?? []) : [],
-                    'site_ids' => $user->hasRole(UserRole::SUPERVISOR) ? ($validated['site_ids'] ?? []) : [],
+                    'region_ids' => $user->role->isScopedSupervisor() ? ($validated['region_ids'] ?? []) : [],
+                    'site_ids' => $user->role->isScopedSupervisor() ? ($validated['site_ids'] ?? []) : [],
                     'password_reset' => ! empty($validated['password']),
                 ],
                 description: $action === 'role_changed'

@@ -29,9 +29,9 @@ class Stage2Seeder extends Seeder
         }
 
         $admin = User::where('email', 'admin@contoh.internal')->first();
-        $sitePriok = Site::where('code', 'SITE-JKT01')->first();
+        $sitePerak = Site::where('code', 'SITE-TLPG-PRK')->first();
 
-        // 1. Master Shift (Global + Khusus Site Tanjung Priok termasuk Shift Malam)
+        // 1. Master Shift (Global + Khusus Site Terminal LPG Tj. Perak termasuk Shift Malam)
         $shiftPagi = Shift::firstOrCreate(
             ['site_id' => null, 'code' => 'PAGI'],
             [
@@ -46,9 +46,9 @@ class Stage2Seeder extends Seeder
         );
 
         $shiftSore = Shift::firstOrCreate(
-            ['site_id' => $sitePriok?->id, 'code' => 'SORE'],
+            ['site_id' => $sitePerak?->id, 'code' => 'SORE'],
             [
-                'name' => '[CONTOH] Shift Sore Site Priok',
+                'name' => '[CONTOH] Shift Sore Terminal LPG Tj. Perak',
                 'start_time' => '14:00:00',
                 'end_time' => '22:00:00',
                 'late_tolerance_minutes' => 15,
@@ -59,9 +59,9 @@ class Stage2Seeder extends Seeder
         );
 
         Shift::firstOrCreate(
-            ['site_id' => $sitePriok?->id, 'code' => 'MALAM'],
+            ['site_id' => $sitePerak?->id, 'code' => 'MALAM'],
             [
-                'name' => '[CONTOH] Shift Malam Site Priok',
+                'name' => '[CONTOH] Shift Malam Terminal LPG Tj. Perak',
                 'start_time' => '22:00:00',
                 'end_time' => '06:00:00',
                 'late_tolerance_minutes' => 15,
@@ -82,7 +82,7 @@ class Stage2Seeder extends Seeder
 
         foreach ($employees as $idx => $emp) {
             $siteId = $emp->activePlacement?->site_id;
-            $assignedShift = ($emp->employee_number === 'EMP-0006' && $sitePriok) ? $shiftSore : $shiftPagi;
+            $assignedShift = ($emp->employee_number === 'EMP-0006' && $sitePerak) ? $shiftSore : $shiftPagi;
 
             foreach ([$lastWeekStart, $thisWeekStart] as $wStart) {
                 for ($d = 0; $d < 7; $d++) {
@@ -147,7 +147,7 @@ class Stage2Seeder extends Seeder
             }
         }
 
-        // Contoh 1 absen di luar radius (menunggu tinjauan Supervisor Jabodetabek & HR)
+        // Contoh 1 absen di luar radius (menunggu tinjauan Command Center & HR)
         if ($empFajar && $empFajar->activePlacement?->site) {
             $s = $empFajar->activePlacement->site;
             if (! AttendanceRecord::where('employee_id', $empFajar->id)->where('work_date', $today)->exists()) {
@@ -189,19 +189,19 @@ class Stage2Seeder extends Seeder
                 'work_date' => $yesterday,
                 'type' => 'clock_out',
                 'requested_time' => Carbon::parse($yesterday.' 17:05:00', AttendanceService::TIMEZONE),
-                'reason' => '[CONTOH] Lupa absen pulang karena sinyal di dermaga sempat hilang.',
+                'reason' => '[CONTOH] Lupa absen pulang karena sinyal di area terminal sempat hilang.',
                 'status' => 'menunggu',
             ]);
         }
 
-        // Notifikasi contoh untuk Supervisor Jabodetabek
-        $spv = User::where('email', 'spv.jabodetabek@contoh.internal')->first();
-        if ($spv && ! AppNotification::where('user_id', $spv->id)->exists()) {
+        // Notifikasi contoh untuk Command Center
+        $cmdCenter = User::where('email', 'command.center@contoh.internal')->first();
+        if ($cmdCenter && ! AppNotification::where('user_id', $cmdCenter->id)->exists()) {
             AppNotification::create([
-                'user_id' => $spv->id,
+                'user_id' => $cmdCenter->id,
                 'type' => 'attendance_review_required',
                 'title' => '[CONTOH] Absensi Perlu Tinjauan',
-                'message' => 'Fajar Nugroho melakukan absen masuk di luar radius geofence Site Gudang Cikupa (1.104 m).',
+                'message' => 'Fajar Nugroho melakukan absen masuk di luar radius geofence Terminal LPG MEM Gresik (1.104 m).',
                 'data' => ['work_date' => $today],
                 'created_at' => now(),
             ]);

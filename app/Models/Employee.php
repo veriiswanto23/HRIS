@@ -140,7 +140,7 @@ class Employee extends Model
             return $query;
         }
 
-        if ($user->role === UserRole::SUPERVISOR) {
+        if ($user->role->isScopedSupervisor()) {
             $regionIds = $user->managedRegionIds();
             $siteIds = $user->managedSiteIds();
 

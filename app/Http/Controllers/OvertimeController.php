@@ -33,9 +33,9 @@ class OvertimeController extends Controller
             'approvalLogs.approver:id,name',
         ]);
 
-        if ($user->hasRole(UserRole::KARYAWAN)) {
+        if ($user->role->isFieldEmployee()) {
             $query->where('employee_id', $user->employee_id ?? 0);
-        } elseif ($user->hasRole(UserRole::SUPERVISOR)) {
+        } elseif ($user->role->isScopedSupervisor()) {
             $visibleIds = Employee::visibleTo($user)->pluck('id')->all();
             $query->whereIn('employee_id', empty($visibleIds) ? [0] : $visibleIds);
         }
@@ -205,7 +205,7 @@ class OvertimeController extends Controller
         }
 
         if ($ot->current_step === 'supervisor') {
-            return $user->hasRole(UserRole::SUPERVISOR)
+            return $user->role->isScopedSupervisor()
                 && Employee::visibleTo($user)->whereKey($ot->employee_id)->exists();
         }
 

@@ -224,7 +224,7 @@ class AttendanceController extends Controller
     public function monitoring(Request $request): Response
     {
         $user = $request->user();
-        abort_unless(! $user->hasRole(UserRole::KARYAWAN), 403);
+        abort_unless(! $user->role->isFieldEmployee(), 403);
 
         $date = $request->string('date')->toString() ?: now(AttendanceService::TIMEZONE)->toDateString();
         $officeId = $request->integer('office_id') ?: null;
@@ -343,7 +343,7 @@ class AttendanceController extends Controller
 
         $regionsQuery = Region::orderBy('name');
         $sitesQuery = Site::orderBy('name');
-        if ($user->hasRole(UserRole::SUPERVISOR)) {
+        if ($user->role->isScopedSupervisor()) {
             $vSites = $user->effectiveVisibleSiteIds();
             $sitesQuery->whereIn('id', empty($vSites) ? [0] : $vSites);
             $rIds = array_values(array_unique(array_merge(
@@ -358,7 +358,7 @@ class AttendanceController extends Controller
             'counters' => $counters,
             'rows' => $rows,
             'pendingReviews' => $pendingReviews,
-            'canReview' => $user->hasRole(UserRole::SUPER_ADMIN, UserRole::HR, UserRole::SUPERVISOR),
+            'canReview' => $user->hasRole(UserRole::SUPER_ADMIN, UserRole::HR, UserRole::CONTROL_ROOM, UserRole::COMMAND_CENTER),
             'filters' => [
                 'date' => $date,
                 'office_id' => $officeId,
@@ -419,7 +419,7 @@ class AttendanceController extends Controller
     public function recap(Request $request): Response
     {
         $user = $request->user();
-        abort_unless(! $user->hasRole(UserRole::KARYAWAN), 403);
+        abort_unless(! $user->role->isFieldEmployee(), 403);
 
         $startDate = $request->string('start_date')->toString() ?: now(AttendanceService::TIMEZONE)->startOfMonth()->toDateString();
         $endDate = $request->string('end_date')->toString() ?: now(AttendanceService::TIMEZONE)->toDateString();
@@ -428,7 +428,7 @@ class AttendanceController extends Controller
         [$employeeRows, $siteRows] = $this->buildRecapData($user, $startDate, $endDate, $siteId);
 
         $sitesQuery = Site::orderBy('name');
-        if ($user->hasRole(UserRole::SUPERVISOR)) {
+        if ($user->role->isScopedSupervisor()) {
             $ids = $user->effectiveVisibleSiteIds();
             $sitesQuery->whereIn('id', empty($ids) ? [0] : $ids);
         }
@@ -446,7 +446,7 @@ class AttendanceController extends Controller
     public function exportExcel(Request $request): StreamedResponse
     {
         $user = $request->user();
-        abort_unless(! $user->hasRole(UserRole::KARYAWAN), 403);
+        abort_unless(! $user->role->isFieldEmployee(), 403);
 
         $startDate = $request->string('start_date')->toString() ?: now(AttendanceService::TIMEZONE)->startOfMonth()->toDateString();
         $endDate = $request->string('end_date')->toString() ?: now(AttendanceService::TIMEZONE)->toDateString();

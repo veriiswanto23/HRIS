@@ -17,13 +17,13 @@ class RegionController extends Controller
     public function index(Request $request): Response
     {
         $user = $request->user();
-        abort_unless(! $user->hasRole(UserRole::KARYAWAN), 403);
+        abort_unless(! $user->role->isFieldEmployee(), 403);
 
         $query = Region::query()
             ->with('office:id,code,name')
             ->withCount(['sites', 'activePlacements']);
 
-        if ($user->hasRole(UserRole::SUPERVISOR)) {
+        if ($user->role->isScopedSupervisor()) {
             $regionIds = $user->managedRegionIds();
             $siteIds = $user->managedSiteIds();
 
