@@ -1,0 +1,502 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\ContractType;
+use App\Enums\EmployeeStatus;
+use App\Enums\PlacementChangeType;
+use App\Enums\UserRole;
+use App\Models\AttendanceCorrection;
+use App\Models\AttendanceDailySummary;
+use App\Models\AttendanceRecord;
+use App\Models\Department;
+use App\Models\Employee;
+use App\Models\EmployeePlacement;
+use App\Models\Office;
+use App\Models\Position;
+use App\Models\Region;
+use App\Models\Roster;
+use App\Models\Shift;
+use App\Models\ShiftSwap;
+use App\Models\Site;
+use App\Models\SupervisorScope;
+use App\Models\User;
+use App\Services\AttendanceService;
+use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class AttendanceStage2Test extends TestCase
+{
+    use RefreshDatabase;
+
+    private Office $officeA;
+
+    private Office $officeB;
+
+    private Region $regionA;
+
+    private Region $regionB;
+
+    private Site $siteA;
+
+    private Site $siteB;
+
+    private Department $dept;
+
+    private Position $pos;
+
+    private Shift $shiftPagi;
+
+    private Shift $shiftMalam;
+
+    private User $hr;
+
+    private User $spvA;
+
+    private User $empUserA;
+
+    private User $empUserB;
+
+    private Employee $empA;
+
+    private Employee $empB;
+
+    private Employee $empA2;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('local');
+
+        $this->officeA = Office::create(['code' => 'KTR-A', 'name' => 'Kantor A']);
+        $this->officeB = Office::create(['code' => 'KTR-B', 'name' => 'Kantor B']);
+        $this->regionA = Region::create(['office_id' => $this->officeA->id, 'code' => 'WIL-A', 'name' => 'Wilayah A']);
+        $this->regionB = Region::create(['office_id' => $this->officeB->id, 'code' => 'WIL-B', 'name' => 'Wilayah B']);
+        $this->dept = Department::create(['code' => 'OPS', 'name' => 'Operasional']);
+        $this->pos = Position::create(['department_id' => $this->dept->id, 'code' => 'TEK', 'name' => 'Teknisi', 'level' => 5]);
+
+        $this->hr = User::create(['name' => 'HR', 'email' => 'hr2@test.local', 'password' => Hash::make('Secret123!'), 'role' => UserRole::HR, 'is_active' => true]);
+        $this->spvA = User::create(['name' => 'SPV A', 'email' => 'spva2@test.local', 'password' => Hash::make('Secret123!'), 'role' => UserRole::SUPERVISOR, 'is_active' => true]);
+
+        $this->siteA = Site::create([
+            'region_id' => $this->regionA->id,
+            'code' => 'SITE-A',
+            'name' => 'Site A',
+            'address' => 'Jl. A',
+            'latitude' => -6.2000000,
+            'longitude' => 106.8000000,
+            'attendance_radius_meters' => 150,
+            'supervisor_user_id' => $this->spvA->id,
+        ]);
+
+        $this->siteB = Site::create([
+            'region_id' => $this->regionB->id,
+            'code' => 'SITE-B',
+            'name' => 'Site B',
+            'address' => 'Jl. B',
+            'latitude' => -7.2500000,
+            'longitude' => 112.7500000,
+            'attendance_radius_meters' => 150,
+        ]);
+
+        SupervisorScope::create(['user_id' => $this->spvA->id, 'region_id' => $this->regionA->id, 'site_id' => null]);
+
+        $this->shiftPagi = Shift::create([
+            'site_id' => $this->siteA->id,
+            'code' => 'PAGI',
+            'name' => 'Shift Pagi',
+            'start_time' => '08:00:00',
+            'end_time' => '17:00:00',
+            'late_tolerance_minutes' => 15,
+            'is_overnight' => false,
+            'working_days' => [1, 2, 3, 4, 5],
+        ]);
+
+        $this->shiftMalam = Shift::create([
+            'site_id' => $this->siteA->id,
+            'code' => 'MALAM',
+            'name' => 'Shift Malam',
+            'start_time' => '22:00:00',
+            'end_time' => '06:00:00',
+            'late_tolerance_minutes' => 15,
+            'is_overnight' => true,
+            'working_days' => [1, 2, 3, 4, 5, 6, 7],
+        ]);
+
+        $this->empA = $this->makeEmp('EMP-2A1', 'Karyawan A1', $this->officeA, $this->regionA, $this->siteA);
+        $this->empA2 = $this->makeEmp('EMP-2A2', 'Karyawan A2', $this->officeA, $this->regionA, $this->siteA);
+        $this->empB = $this->makeEmp('EMP-2B1', 'Karyawan B1', $this->officeB, $this->regionB, $this->siteB);
+
+        $this->empUserA = User::create(['name' => 'User A1', 'email' => 'a1@test.local', 'password' => Hash::make('Secret123!'), 'role' => UserRole::KARYAWAN, 'employee_id' => $this->empA->id, 'is_active' => true]);
+        $this->empUserB = User::create(['name' => 'User B1', 'email' => 'b1@test.local', 'password' => Hash::make('Secret123!'), 'role' => UserRole::KARYAWAN, 'employee_id' => $this->empB->id, 'is_active' => true]);
+    }
+
+    private function makeEmp(string $num, string $name, Office $o, Region $r, Site $s): Employee
+    {
+        $emp = Employee::create([
+            'employee_number' => $num,
+            'full_name' => $name,
+            'join_date' => '2025-01-01',
+            'status' => EmployeeStatus::AKTIF,
+            'contract_type' => ContractType::PKWTT,
+            'contract_start_date' => '2025-01-01',
+            'department_id' => $this->dept->id,
+            'position_id' => $this->pos->id,
+        ]);
+
+        EmployeePlacement::create([
+            'employee_id' => $emp->id,
+            'office_id' => $o->id,
+            'region_id' => $r->id,
+            'site_id' => $s->id,
+            'department_id' => $this->dept->id,
+            'position_id' => $this->pos->id,
+            'start_date' => '2025-01-01',
+            'end_date' => null,
+            'is_active' => true,
+            'change_type' => PlacementChangeType::AWAL,
+            'created_by' => $this->hr->id,
+        ]);
+
+        return $emp;
+    }
+
+    private function fakeSelfie(): UploadedFile
+    {
+        return UploadedFile::fake()->image('selfie.jpg', 320, 320);
+    }
+
+    public function test_inside_radius_accepted_and_outside_radius_flagged_for_review(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-29 08:10:00', 'Asia/Jakarta'));
+
+        Roster::create([
+            'employee_id' => $this->empA->id,
+            'site_id' => $this->siteA->id,
+            'shift_id' => $this->shiftPagi->id,
+            'work_date' => '2026-12-29',
+            'is_day_off' => false,
+        ]);
+
+        // Dalam radius & masih dalam toleransi 15 menit (08:10 <= 08:15) -> tepat_waktu
+        $resIn = $this->actingAs($this->empUserA)->postJson('/absensi', [
+            'type' => 'clock_in',
+            'client_uuid' => Str::uuid()->toString(),
+            'latitude' => -6.2001000,
+            'longitude' => 106.8001000,
+            'accuracy_meters' => 15,
+            'selfie' => $this->fakeSelfie(),
+        ])->assertOk();
+
+        $resIn->assertJsonPath('record.status', 'tepat_waktu');
+        $resIn->assertJsonPath('record.review_status', 'tidak_perlu');
+
+        // Di luar radius -> tetap disimpan namun ditandai di_luar_radius & menunggu_tinjauan (Rule A1)
+        $resOut = $this->actingAs($this->empUserB)->postJson('/absensi', [
+            'type' => 'clock_in',
+            'client_uuid' => Str::uuid()->toString(),
+            'latitude' => -7.2600000,
+            'longitude' => 112.7600000,
+            'accuracy_meters' => 20,
+            'selfie' => $this->fakeSelfie(),
+        ])->assertOk();
+
+        $resOut->assertJsonPath('record.status', 'di_luar_radius');
+        $resOut->assertJsonPath('record.review_status', 'menunggu_tinjauan');
+
+        Carbon::setTestNow();
+    }
+
+    public function test_employee_cannot_clock_in_for_other_or_view_other_selfie(): void
+    {
+        // Tidak boleh absen atas nama karyawan lain
+        $this->actingAs($this->empUserA)->postJson('/absensi', [
+            'employee_id' => $this->empB->id,
+            'type' => 'clock_in',
+            'client_uuid' => Str::uuid()->toString(),
+            'latitude' => -6.2,
+            'longitude' => 106.8,
+            'selfie' => $this->fakeSelfie(),
+        ])->assertForbidden();
+
+        // Buat record milik B, lalu A mencoba membuka selfie B -> 403
+        $resB = $this->actingAs($this->empUserB)->postJson('/absensi', [
+            'type' => 'clock_in',
+            'client_uuid' => Str::uuid()->toString(),
+            'latitude' => -7.25,
+            'longitude' => 112.75,
+            'selfie' => $this->fakeSelfie(),
+        ])->assertOk();
+
+        $recordId = $resB->json('record.id');
+
+        $this->actingAs($this->empUserA)->get("/absensi/selfie/{$recordId}")->assertForbidden();
+        $this->actingAs($this->spvA)->get("/absensi/selfie/{$recordId}")->assertForbidden();
+        $this->actingAs($this->empUserB)->get("/absensi/selfie/{$recordId}")->assertOk();
+        $this->actingAs($this->hr)->get("/absensi/selfie/{$recordId}")->assertOk();
+    }
+
+    public function test_clock_out_without_clock_in_and_duplicate_clock_in_are_handled_explicitly(): void
+    {
+        $this->actingAs($this->empUserA)->postJson('/absensi', [
+            'type' => 'clock_out',
+            'client_uuid' => Str::uuid()->toString(),
+            'latitude' => -6.2,
+            'longitude' => 106.8,
+            'selfie' => $this->fakeSelfie(),
+        ])->assertStatus(422)->assertJsonValidationErrors('type');
+
+        $this->actingAs($this->empUserA)->postJson('/absensi', [
+            'type' => 'clock_in',
+            'client_uuid' => Str::uuid()->toString(),
+            'latitude' => -6.2,
+            'longitude' => 106.8,
+            'selfie' => $this->fakeSelfie(),
+        ])->assertOk();
+
+        $this->actingAs($this->empUserA)->postJson('/absensi', [
+            'type' => 'clock_in',
+            'client_uuid' => Str::uuid()->toString(),
+            'latitude' => -6.2,
+            'longitude' => 106.8,
+            'selfie' => $this->fakeSelfie(),
+        ])->assertStatus(422)->assertJsonValidationErrors('type');
+    }
+
+    public function test_offline_sync_is_idempotent_and_preserves_original_timestamp(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-29 12:00:00', 'Asia/Jakarta'));
+
+        $uuid = Str::uuid()->toString();
+        $originalTime = '2026-12-29T07:58:00+07:00';
+
+        $payload = [
+            'type' => 'clock_in',
+            'client_uuid' => $uuid,
+            'client_recorded_at' => $originalTime,
+            'recorded_offline' => true,
+            'latitude' => -6.2000000,
+            'longitude' => 106.8000000,
+            'accuracy_meters' => 12,
+            'selfie' => $this->fakeSelfie(),
+        ];
+
+        $first = $this->actingAs($this->empUserA)->postJson('/absensi', $payload)->assertOk();
+        $second = $this->actingAs($this->empUserA)->postJson('/absensi', $payload)->assertOk();
+
+        $this->assertFalse($first->json('already_synced'));
+        $this->assertTrue($second->json('already_synced'));
+        $this->assertSame(1, AttendanceRecord::where('client_uuid', $uuid)->count());
+
+        $rec = AttendanceRecord::where('client_uuid', $uuid)->firstOrFail();
+        $this->assertTrue($rec->recorded_offline);
+        $this->assertSame('07:58', $rec->client_recorded_at->timezone('Asia/Jakarta')->format('H:i'));
+
+        Carbon::setTestNow();
+    }
+
+    public function test_geofence_uses_active_placement_on_attendance_date_not_latest(): void
+    {
+        // Karyawan A1 dimutasi dari Site A -> Site B mulai tanggal 2026-12-25
+        $oldPlacement = $this->empA->activePlacement;
+        $oldPlacement->update(['end_date' => '2026-12-24', 'is_active' => false]);
+        EmployeePlacement::create([
+            'employee_id' => $this->empA->id,
+            'office_id' => $this->officeB->id,
+            'region_id' => $this->regionB->id,
+            'site_id' => $this->siteB->id,
+            'department_id' => $this->dept->id,
+            'position_id' => $this->pos->id,
+            'start_date' => '2026-12-25',
+            'end_date' => null,
+            'is_active' => true,
+            'change_type' => PlacementChangeType::MUTASI,
+            'created_by' => $this->hr->id,
+        ]);
+
+        // Offline sync untuk tanggal 2026-12-24 di koordinat Site A harus VALID (dalam radius Site A)!
+        $service = app(AttendanceService::class);
+        $result = $service->record($this->empA, [
+            'type' => 'clock_in',
+            'client_uuid' => Str::uuid()->toString(),
+            'client_recorded_at' => '2026-12-24T08:00:00+07:00',
+            'recorded_offline' => true,
+            'latitude' => -6.2000000,
+            'longitude' => 106.8000000,
+            'accuracy_meters' => 10,
+        ], $this->fakeSelfie(), $this->empUserA);
+
+        $this->assertSame($this->siteA->id, $result['record']->site_id);
+        $this->assertTrue($result['record']->is_within_radius);
+    }
+
+    public function test_fake_gps_indication_is_flagged_for_review(): void
+    {
+        $res = $this->actingAs($this->empUserA)->postJson('/absensi', [
+            'type' => 'clock_in',
+            'client_uuid' => Str::uuid()->toString(),
+            'latitude' => -6.2000000,
+            'longitude' => 106.8000000,
+            'accuracy_meters' => 0,
+            'is_mock_location' => true,
+            'selfie' => $this->fakeSelfie(),
+        ])->assertOk();
+
+        $res->assertJsonPath('record.fake_gps_suspected', true);
+        $res->assertJsonPath('record.review_status', 'menunggu_tinjauan');
+    }
+
+    public function test_overnight_shift_counts_as_one_work_day_and_late_tolerance_applies(): void
+    {
+        Roster::create([
+            'employee_id' => $this->empA->id,
+            'site_id' => $this->siteA->id,
+            'shift_id' => $this->shiftMalam->id,
+            'work_date' => '2026-12-28',
+            'is_day_off' => false,
+        ]);
+
+        // Absen masuk terlambat (22:25 > toleransi 22:15)
+        Carbon::setTestNow(Carbon::parse('2026-12-28 22:25:00', 'Asia/Jakarta'));
+        $this->actingAs($this->empUserA)->postJson('/absensi', [
+            'type' => 'clock_in',
+            'client_uuid' => Str::uuid()->toString(),
+            'latitude' => -6.2,
+            'longitude' => 106.8,
+            'accuracy_meters' => 10,
+            'selfie' => $this->fakeSelfie(),
+        ])->assertOk()->assertJsonPath('record.status', 'terlambat')->assertJsonPath('record.late_minutes', 25);
+
+        // Absen pulang keesokan hari 2026-12-29 06:05 -> tetap masuk work_date 2026-12-28!
+        Carbon::setTestNow(Carbon::parse('2026-12-29 06:05:00', 'Asia/Jakarta'));
+        $this->actingAs($this->empUserA)->postJson('/absensi', [
+            'type' => 'clock_out',
+            'client_uuid' => Str::uuid()->toString(),
+            'latitude' => -6.2,
+            'longitude' => 106.8,
+            'accuracy_meters' => 10,
+            'selfie' => $this->fakeSelfie(),
+        ])->assertOk()->assertJsonPath('record.work_date', '2026-12-28');
+
+        $summary = AttendanceDailySummary::where('employee_id', $this->empA->id)->where('work_date', '2026-12-28')->firstOrFail();
+        $this->assertSame('terlambat', $summary->status);
+        $this->assertSame(460, $summary->worked_minutes); // 22:25 -> 06:05 = 7 jam 40 menit
+
+        // Pastikan tidak ada baris alpha terpisah di 2026-12-29 tanpa jadwal
+        $nextDaySummary = app(AttendanceService::class)->recalculateDailySummary($this->empA->id, '2026-12-29');
+        $this->assertSame('tanpa_jadwal', $nextDaySummary->status);
+
+        Carbon::setTestNow();
+    }
+
+    public function test_correction_approval_updates_summary_without_overwriting_original_and_rejection_does_not(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-28 08:40:00', 'Asia/Jakarta'));
+
+        Roster::create([
+            'employee_id' => $this->empA->id,
+            'site_id' => $this->siteA->id,
+            'shift_id' => $this->shiftPagi->id,
+            'work_date' => '2026-12-28',
+            'is_day_off' => false,
+        ]);
+
+        $this->actingAs($this->empUserA)->postJson('/absensi', [
+            'type' => 'clock_in',
+            'client_uuid' => Str::uuid()->toString(),
+            'latitude' => -6.2,
+            'longitude' => 106.8,
+            'selfie' => $this->fakeSelfie(),
+        ])->assertOk();
+
+        $originalRecord = AttendanceRecord::firstOrFail();
+        $originalTime = $originalRecord->client_recorded_at->toIso8601String();
+
+        // Pengajuan koreksi ditolak -> tidak mengubah rekap
+        $rejected = AttendanceCorrection::create([
+            'employee_id' => $this->empA->id,
+            'work_date' => '2026-12-28',
+            'type' => 'clock_in',
+            'requested_time' => Carbon::parse('2026-12-28 07:55:00', 'Asia/Jakarta'),
+            'reason' => 'Ditolak karena tidak ada bukti',
+            'status' => 'menunggu',
+        ]);
+
+        $this->actingAs($this->spvA)->post("/absensi/koreksi/{$rejected->id}/review", [
+            'decision' => 'ditolak',
+            'review_notes' => 'Bukti tidak memadai',
+        ])->assertRedirect();
+
+        $summaryAfterReject = AttendanceDailySummary::where('employee_id', $this->empA->id)->where('work_date', '2026-12-28')->firstOrFail();
+        $this->assertSame('terlambat', $summaryAfterReject->status);
+        $this->assertFalse($summaryAfterReject->is_corrected);
+
+        // Pengajuan koreksi disetujui -> mengubah rekap, record asli TIDAK ditimpa
+        $approved = AttendanceCorrection::create([
+            'employee_id' => $this->empA->id,
+            'work_date' => '2026-12-28',
+            'type' => 'clock_in',
+            'requested_time' => Carbon::parse('2026-12-28 07:55:00', 'Asia/Jakarta'),
+            'reason' => 'Kendala jaringan di site',
+            'status' => 'menunggu',
+        ]);
+
+        $this->actingAs($this->spvA)->post("/absensi/koreksi/{$approved->id}/review", [
+            'decision' => 'disetujui',
+            'review_notes' => 'Sudah diverifikasi',
+        ])->assertRedirect();
+
+        $summaryAfterApprove = $summaryAfterReject->fresh();
+        $this->assertSame('hadir', $summaryAfterApprove->status);
+        $this->assertTrue($summaryAfterApprove->is_corrected);
+        $this->assertSame($originalTime, $originalRecord->fresh()->client_recorded_at->toIso8601String());
+
+        Carbon::setTestNow();
+    }
+
+    public function test_supervisor_cannot_review_outside_region_and_excel_export_works(): void
+    {
+        $recB = AttendanceRecord::create([
+            'employee_id' => $this->empB->id,
+            'site_id' => $this->siteB->id,
+            'work_date' => '2026-12-29',
+            'type' => 'clock_in',
+            'client_uuid' => Str::uuid()->toString(),
+            'client_recorded_at' => now(),
+            'server_received_at' => now(),
+            'latitude' => -7.25,
+            'longitude' => 112.75,
+            'is_within_radius' => false,
+            'status' => 'di_luar_radius',
+            'review_status' => 'menunggu_tinjauan',
+            'selfie_path' => 'dummy.jpg',
+        ]);
+
+        $this->actingAs($this->spvA)->post("/absensi/{$recB->id}/review", ['decision' => 'diterima'])->assertForbidden();
+
+        $r1 = Roster::create(['employee_id' => $this->empB->id, 'site_id' => $this->siteB->id, 'shift_id' => $this->shiftPagi->id, 'work_date' => '2026-12-30']);
+        $r2 = Roster::create(['employee_id' => $this->empA2->id, 'site_id' => $this->siteA->id, 'shift_id' => $this->shiftMalam->id, 'work_date' => '2026-12-30']);
+
+        $swapB = ShiftSwap::create([
+            'requester_employee_id' => $this->empB->id,
+            'target_employee_id' => $this->empA2->id,
+            'requester_roster_id' => $r1->id,
+            'target_roster_id' => $r2->id,
+            'reason' => 'Urusan keluarga',
+            'status' => 'menunggu',
+        ]);
+
+        $this->actingAs($this->spvA)->post("/absensi/tukar-shift/{$swapB->id}/review", ['decision' => 'disetujui'])->assertForbidden();
+
+        // Ekspor Excel .xlsx asli
+        $this->actingAs($this->hr)
+            ->get('/absensi/rekap/export?start_date=2026-12-01&end_date=2026-12-31')
+            ->assertOk()
+            ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    }
+}

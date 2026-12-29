@@ -1,0 +1,10 @@
+{
+    "name": "HRIS Internal — Absensi & SDM",
+    "short_name": "HRIS Internal",
+    "description": "Aplikasi internal manajemen SDM dan absensi lapangan.",
+    "start_url": "/absensi",
+    "display": "standalone",
+    "background_color": "#f4f6f8",
+    "theme_color": "#0f2d3e",
+    "lang": "id"
+}
