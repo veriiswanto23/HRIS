@@ -1,12 +1,27 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { Building2, Eye, EyeOff, Lock, MapPin, ShieldCheck, Users } from 'lucide-react';
 import { Button, Field, FlashBanner, inputClass } from '@/Components/UI';
+import { toastError, toastSuccess, toastWarning } from '@/lib/swal';
 import type { SharedProps } from '@/types';
 
 export default function Login() {
     const { flash, company } = usePage<SharedProps>().props;
     const [showPassword, setShowPassword] = useState(false);
+    const lastFlashKeyRef = useRef<string>('');
+
+    useEffect(() => {
+        const key = `${flash.success ?? ''}|${flash.error ?? ''}|${flash.warning ?? ''}`;
+        if (!flash.success && !flash.error && !flash.warning) {
+            lastFlashKeyRef.current = '';
+            return;
+        }
+        if (lastFlashKeyRef.current === key) return;
+        lastFlashKeyRef.current = key;
+        if (flash.success) toastSuccess(flash.success);
+        else if (flash.error) toastError(flash.error);
+        else if (flash.warning) toastWarning(flash.warning);
+    }, [flash.success, flash.error, flash.warning]);
 
     const { data, setData, post, processing, errors } = useForm({
         email: '',

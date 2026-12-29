@@ -5,6 +5,7 @@ import AppLayout from '@/Layouts/AppLayout';
 import { Badge, Button, Card, EmptyState, Field, Modal, Pagination, inputClass } from '@/Components/UI';
 import { formatDateId } from '@/lib/format';
 import type { Paginated } from '@/types';
+import { promptText } from '@/lib/swal';
 
 interface CorrectionItem {
     id: number;
@@ -62,8 +63,14 @@ export default function CorrectionsPage({
         });
     };
 
-    const review = (id: number, decision: 'disetujui' | 'ditolak') => {
-        const notes = prompt(`Catatan untuk keputusan "${decision}" (opsional):`) ?? '';
+    const review = async (id: number, decision: 'disetujui' | 'ditolak') => {
+        const notes = await promptText({
+            title: decision === 'disetujui' ? 'Setujui Koreksi Absensi?' : 'Tolak Koreksi Absensi?',
+            inputPlaceholder: 'Catatan tinjauan (opsional)...',
+            confirmText: decision === 'disetujui' ? 'Ya, Setujui' : 'Ya, Tolak',
+            tone: decision === 'disetujui' ? 'primary' : 'danger',
+        });
+        if (notes === null) return;
         router.post(route('corrections.review', id), { decision, review_notes: notes });
     };
 

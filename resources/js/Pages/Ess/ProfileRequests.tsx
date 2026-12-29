@@ -15,6 +15,7 @@ import {
 } from '@/Components/UI';
 import { formatDateId } from '@/lib/format';
 import type { Paginated } from '@/types';
+import { confirmAction, promptText } from '@/lib/swal';
 
 interface ChangeRequestRow {
     id: number;
@@ -44,10 +45,26 @@ export default function ProfileRequests({
         reason: '',
     });
 
-    const decide = (id: number, decision: 'disetujui' | 'ditolak') => {
-        const review_notes =
-            decision === 'ditolak' ? window.prompt('Alasan penolakan (opsional):') ?? '' : '';
-        router.post(route('ess.profile-requests.review', id), { decision, review_notes });
+    const decide = async (id: number, decision: 'disetujui' | 'ditolak') => {
+        if (decision === 'ditolak') {
+            const review_notes = await promptText({
+                title: 'Tolak Koreksi Data Pribadi?',
+                inputPlaceholder: 'Alasan penolakan (opsional)...',
+                confirmText: 'Ya, Tolak',
+                tone: 'danger',
+            });
+            if (review_notes === null) return;
+            router.post(route('ess.profile-requests.review', id), { decision, review_notes });
+            return;
+        }
+        const ok = await confirmAction({
+            title: 'Setujui Koreksi Data Pribadi?',
+            text: 'Perubahan data profil karyawan akan langsung diterapkan.',
+            confirmText: 'Ya, Setujui',
+            tone: 'primary',
+        });
+        if (!ok) return;
+        router.post(route('ess.profile-requests.review', id), { decision, review_notes: '' });
     };
 
     const statusTone = (status: string) =>

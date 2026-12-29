@@ -13,6 +13,7 @@ import {
     inputClass,
 } from '@/Components/UI';
 import type { Office, Paginated, Region, SharedProps } from '@/types';
+import { confirmDelete } from '@/lib/swal';
 
 export default function Regions({
     regions,
@@ -66,8 +67,14 @@ export default function Regions({
         }
     };
 
-    const handleDelete = (region: Region) => {
-        if (confirm(`Nonaktifkan wilayah "${region.name}"?`)) {
+    const handleDelete = async (region: Region) => {
+        const ok = await confirmDelete({
+            itemName: region.name,
+            actionLabel: 'Nonaktifkan wilayah',
+            text: 'Wilayah akan dinonaktifkan dari daftar aktif, sementara riwayat penempatan tetap aman.',
+            confirmText: 'Ya, Nonaktifkan',
+        });
+        if (ok) {
             router.delete(route('regions.destroy', region.id));
         }
     };

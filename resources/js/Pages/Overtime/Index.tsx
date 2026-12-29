@@ -5,6 +5,7 @@ import AppLayout from '@/Layouts/AppLayout';
 import { Badge, Button, Card, EmptyState, Field, Modal, Pagination, inputClass } from '@/Components/UI';
 import { formatDateId } from '@/lib/format';
 import type { Paginated } from '@/types';
+import { confirmAction, promptText } from '@/lib/swal';
 
 interface OvertimeItem {
     id: number;
@@ -60,13 +61,26 @@ export default function OvertimeIndex({
         });
     };
 
-    const decide = (item: OvertimeItem, decision: 'disetujui' | 'ditolak') => {
-        const notes = prompt(`Catatan keputusan "${decision}" (opsional):`) ?? '';
+    const decide = async (item: OvertimeItem, decision: 'disetujui' | 'ditolak') => {
+        const notes = await promptText({
+            title: decision === 'disetujui' ? 'Setujui Pengajuan Lembur?' : 'Tolak Pengajuan Lembur?',
+            inputPlaceholder: 'Catatan keputusan (opsional)...',
+            confirmText: decision === 'disetujui' ? 'Ya, Setujui' : 'Ya, Tolak',
+            tone: decision === 'disetujui' ? 'primary' : 'danger',
+        });
+        if (notes === null) return;
         router.post(route('overtimes.decide', item.id), { decision, notes });
     };
 
-    const lockPeriod = () => {
-        if (!confirm(`Tutup & kunci periode lembur ${selectedPeriod}? Setelah terkunci, jam lembur sah tidak dapat diubah.`)) return;
+    const lockPeriod = async () => {
+        const ok = await confirmAction({
+            title: `Kunci Periode Lembur ${selectedPeriod}?`,
+            text: 'Setelah terkunci, jam lembur sah pada periode ini tidak dapat diubah kembali.',
+            confirmText: 'Ya, Kunci Periode',
+            icon: 'warning',
+            tone: 'warning',
+        });
+        if (!ok) return;
         router.post(route('overtimes.lock'), { period_month: selectedPeriod });
     };
 

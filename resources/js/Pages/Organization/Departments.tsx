@@ -13,6 +13,7 @@ import {
     inputClass,
 } from '@/Components/UI';
 import type { Department, Paginated, SharedProps } from '@/types';
+import { confirmDelete } from '@/lib/swal';
 
 export default function Departments({
     departments,
@@ -61,8 +62,14 @@ export default function Departments({
         }
     };
 
-    const handleDelete = (dept: Department) => {
-        if (confirm(`Nonaktifkan departemen "${dept.name}"?`)) {
+    const handleDelete = async (dept: Department) => {
+        const ok = await confirmDelete({
+            itemName: dept.name,
+            actionLabel: 'Nonaktifkan departemen',
+            text: 'Departemen akan dinonaktifkan dari pilihan aktif, sementara riwayat data tetap tersimpan.',
+            confirmText: 'Ya, Nonaktifkan',
+        });
+        if (ok) {
             router.delete(route('departments.destroy', dept.id));
         }
     };

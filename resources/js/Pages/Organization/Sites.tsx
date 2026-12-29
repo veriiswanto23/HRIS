@@ -13,6 +13,7 @@ import {
     inputClass,
 } from '@/Components/UI';
 import type { Paginated, Region, SharedProps, Site } from '@/types';
+import { confirmDelete } from '@/lib/swal';
 
 export default function Sites({
     sites,
@@ -77,8 +78,14 @@ export default function Sites({
         }
     };
 
-    const handleDelete = (site: Site) => {
-        if (confirm(`Nonaktifkan site "${site.name}"?`)) {
+    const handleDelete = async (site: Site) => {
+        const ok = await confirmDelete({
+            itemName: site.name,
+            actionLabel: 'Nonaktifkan site',
+            text: 'Site akan dinonaktifkan dari daftar aktif, sementara riwayat absensi & penempatan tetap tersimpan.',
+            confirmText: 'Ya, Nonaktifkan',
+        });
+        if (ok) {
             router.delete(route('sites.destroy', site.id));
         }
     };

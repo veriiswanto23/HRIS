@@ -13,6 +13,7 @@ import {
     inputClass,
 } from '@/Components/UI';
 import type { Department, Paginated, Position, SharedProps } from '@/types';
+import { confirmDelete } from '@/lib/swal';
 
 export default function Positions({
     positions,
@@ -67,8 +68,14 @@ export default function Positions({
         }
     };
 
-    const handleDelete = (pos: Position) => {
-        if (confirm(`Nonaktifkan jabatan "${pos.name}"?`)) {
+    const handleDelete = async (pos: Position) => {
+        const ok = await confirmDelete({
+            itemName: pos.name,
+            actionLabel: 'Nonaktifkan jabatan',
+            text: 'Jabatan akan dinonaktifkan dari pilihan aktif, sementara riwayat karyawan tetap tersimpan.',
+            confirmText: 'Ya, Nonaktifkan',
+        });
+        if (ok) {
             router.delete(route('positions.destroy', pos.id));
         }
     };

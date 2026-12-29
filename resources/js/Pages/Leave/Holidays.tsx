@@ -4,6 +4,7 @@ import { Calendar, Plus, Trash2 } from 'lucide-react';
 import AppLayout from '@/Layouts/AppLayout';
 import { Badge, Button, Card, EmptyState, Field, Modal, inputClass } from '@/Components/UI';
 import { formatDateId } from '@/lib/format';
+import { confirmDelete } from '@/lib/swal';
 
 interface HolidayItem {
     id: number;
@@ -85,7 +86,14 @@ export default function HolidaysPage({
                                             <td className="px-5 py-3.5 text-right">
                                                 <button
                                                     type="button"
-                                                    onClick={() => confirm(`Hapus "${h.name}"?`) && router.delete(route('holidays.destroy', h.id))}
+                                                    onClick={async () => {
+                                                        const ok = await confirmDelete({
+                                                            itemName: h.name,
+                                                            actionLabel: 'Hapus hari libur',
+                                                            text: 'Tanggal ini tidak lagi ditandai sebagai hari libur pada kalender & perhitungan cuti.',
+                                                        });
+                                                        if (ok) router.delete(route('holidays.destroy', h.id));
+                                                    }}
                                                     className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600"
                                                 >
                                                     <Trash2 className="h-4 w-4" />

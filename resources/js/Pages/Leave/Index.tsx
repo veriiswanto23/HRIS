@@ -5,6 +5,7 @@ import AppLayout from '@/Layouts/AppLayout';
 import { Badge, Button, Card, CardHeader, EmptyState, Field, Modal, Pagination, inputClass } from '@/Components/UI';
 import { formatDateId } from '@/lib/format';
 import type { Paginated } from '@/types';
+import { promptText } from '@/lib/swal';
 
 interface BalanceItem {
     id: number;
@@ -94,13 +95,27 @@ export default function LeaveIndex({
         });
     };
 
-    const decide = (id: number, decision: 'disetujui' | 'ditolak') => {
-        const notes = prompt(`Catatan keputusan "${decision}" (opsional):`) ?? '';
+    const decide = async (id: number, decision: 'disetujui' | 'ditolak') => {
+        const notes = await promptText({
+            title: decision === 'disetujui' ? 'Setujui Pengajuan Cuti / Izin?' : 'Tolak Pengajuan Cuti / Izin?',
+            inputPlaceholder: 'Catatan keputusan (opsional)...',
+            confirmText: decision === 'disetujui' ? 'Ya, Setujui' : 'Ya, Tolak',
+            tone: decision === 'disetujui' ? 'primary' : 'danger',
+        });
+        if (notes === null) return;
         router.post(route('leaves.decide', id), { decision, notes });
     };
 
-    const cancelReq = (id: number) => {
-        const reason = prompt('Alasan pengajuan pembatalan (min. 5 karakter):');
+    const cancelReq = async (id: number) => {
+        const reason = await promptText({
+            title: 'Ajukan Pembatalan Cuti / Izin?',
+            text: 'Tuliskan alasan pembatalan (minimal 5 karakter).',
+            inputPlaceholder: 'Alasan pembatalan...',
+            confirmText: 'Ajukan Pembatalan',
+            required: true,
+            minLength: 5,
+            tone: 'danger',
+        });
         if (!reason) return;
         router.post(route('leaves.cancel', id), { cancellation_reason: reason });
     };

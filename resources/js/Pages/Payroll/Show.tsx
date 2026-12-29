@@ -15,6 +15,7 @@ import {
 import AppLayout from '@/Layouts/AppLayout';
 import { Badge, Button, Card, CardHeader, EmptyState, StatCard } from '@/Components/UI';
 import { formatDateId, formatPeriodId, formatRupiah } from '@/lib/format';
+import { confirmAction } from '@/lib/swal';
 
 interface PayrollPeriod {
     id: number;
@@ -96,8 +97,17 @@ export default function PayrollShow({
     const currentStepIdx = STEPS.findIndex((s) => s.key === period.status);
     const anomaliesCount = items.filter((i) => i.anomalies && i.anomalies.length > 0).length;
 
-    const triggerAction = (routeName: string, confirmMsg?: string) => {
-        if (confirmMsg && !window.confirm(confirmMsg)) return;
+    const triggerAction = async (routeName: string, confirmMsg?: string) => {
+        if (confirmMsg) {
+            const ok = await confirmAction({
+                title: 'Konfirmasi Proses Payroll',
+                text: confirmMsg,
+                confirmText: 'Ya, Lanjutkan',
+                icon: 'warning',
+                tone: 'warning',
+            });
+            if (!ok) return;
+        }
         router.post(route(routeName, period.id));
     };
 

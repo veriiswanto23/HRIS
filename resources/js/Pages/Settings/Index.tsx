@@ -30,6 +30,7 @@ import {
 } from '@/Components/UI';
 import { formatDateId, formatRupiah, roleBadgeTone } from '@/lib/format';
 import type { Paginated, SelectOption } from '@/types';
+import { confirmAction } from '@/lib/swal';
 
 interface SalaryRecord {
     id: number;
@@ -624,19 +625,20 @@ export default function SettingsIndex({
                             description="Membuat riwayat gaji baru untuk seluruh karyawan aktif di wilayah/site terpilih tanpa menimpa riwayat lama."
                         />
                         <form
-                            onSubmit={(e) => {
+                            onSubmit={async (e) => {
                                 e.preventDefault();
                                 if (bulkAffectedCount === 0) {
                                     bulkSalaryForm.post(route('settings.bulk-salary.store'));
                                     return;
                                 }
-                                if (
-                                    !window.confirm(
-                                        `Terapkan gaji pokok ${formatRupiah(bulkSalaryForm.data.base_salary_idr)} ke ${bulkAffectedCount} karyawan aktif di ${selectedBulkSite ? selectedBulkSite.name : selectedBulkRegion?.name}? Riwayat gaji lama tetap tersimpan.`,
-                                    )
-                                ) {
-                                    return;
-                                }
+                                const ok = await confirmAction({
+                                    title: 'Terapkan Gaji Pokok Massal?',
+                                    text: `Gaji pokok ${formatRupiah(bulkSalaryForm.data.base_salary_idr)} akan diterapkan ke ${bulkAffectedCount} karyawan aktif di ${selectedBulkSite ? selectedBulkSite.name : selectedBulkRegion?.name}. Riwayat gaji lama tetap tersimpan.`,
+                                    confirmText: 'Ya, Terapkan',
+                                    icon: 'warning',
+                                    tone: 'warning',
+                                });
+                                if (!ok) return;
                                 bulkSalaryForm.post(route('settings.bulk-salary.store'));
                             }}
                             className="space-y-3.5 p-5"

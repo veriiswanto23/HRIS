@@ -4,6 +4,7 @@ import { Clock, Pencil, Plus, Trash2 } from 'lucide-react';
 import AppLayout from '@/Layouts/AppLayout';
 import { Badge, Button, Card, EmptyState, Field, Modal, Pagination, inputClass } from '@/Components/UI';
 import type { Paginated, SharedProps } from '@/types';
+import { confirmDelete } from '@/lib/swal';
 
 interface ShiftItem {
     id: number;
@@ -95,8 +96,14 @@ export default function ShiftsPage({
         }
     };
 
-    const handleDelete = (s: ShiftItem) => {
-        if (confirm(`Hapus/nonaktifkan shift "${s.name}"?`)) {
+    const handleDelete = async (s: ShiftItem) => {
+        const ok = await confirmDelete({
+            itemName: s.name,
+            actionLabel: 'Hapus / nonaktifkan shift',
+            text: 'Shift akan dinonaktifkan dari penjadwalan baru, sementara jadwal lama tetap tercatat.',
+            confirmText: 'Ya, Hapus',
+        });
+        if (ok) {
             router.delete(route('shifts.destroy', s.id));
         }
     };

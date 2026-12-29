@@ -23,6 +23,7 @@ import {
 } from '@/Components/UI';
 import { employeeStatusTone, formatDateId } from '@/lib/format';
 import type { ContractRecord, Employee, PlacementSummary, SelectOption, SharedProps } from '@/types';
+import { confirmDelete } from '@/lib/swal';
 
 interface PlacementOptions {
     offices: Array<{ id: number; code: string; name: string }>;
@@ -103,8 +104,14 @@ export default function EmployeeShow({
         });
     };
 
-    const handleDeactivate = () => {
-        if (confirm(`Nonaktifkan karyawan "${employee.full_name}"? Riwayat penempatan dan kontrak tetap disimpan.`)) {
+    const handleDeactivate = async () => {
+        const ok = await confirmDelete({
+            itemName: employee.full_name,
+            actionLabel: 'Nonaktifkan karyawan',
+            text: 'Riwayat penempatan, kontrak, absensi, dan payroll karyawan ini tetap disimpan secara utuh.',
+            confirmText: 'Ya, Nonaktifkan',
+        });
+        if (ok) {
             router.delete(route('employees.destroy', employee.id));
         }
     };

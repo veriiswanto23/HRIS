@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Copy } from 'lucide-react';
 import AppLayout from '@/Layouts/AppLayout';
 import { Button, Card, Field, Modal, inputClass } from '@/Components/UI';
 import { formatDateId } from '@/lib/format';
+import { confirmAction } from '@/lib/swal';
 
 interface RosterCell {
     id: number;
@@ -81,10 +82,14 @@ export default function RostersPage({
         );
     };
 
-    const copyPrevious = () => {
-        if (!confirm(`Salin jadwal dari minggu sebelumnya ke minggu ${formatDateId(weekStart)}? Jadwal yang sudah terisi tidak akan ditimpa.`)) {
-            return;
-        }
+    const copyPrevious = async () => {
+        const ok = await confirmAction({
+            title: 'Salin Jadwal Minggu Sebelumnya?',
+            text: `Jadwal akan disalin ke minggu ${formatDateId(weekStart)}. Sel yang sudah terisi tidak akan ditimpa.`,
+            confirmText: 'Ya, Salin Jadwal',
+            tone: 'primary',
+        });
+        if (!ok) return;
         router.post(route('rosters.copy'), {
             target_week_start: weekStart,
             site_id: siteFilter || null,

@@ -13,6 +13,7 @@ import {
     inputClass,
 } from '@/Components/UI';
 import type { Office, Paginated, SharedProps } from '@/types';
+import { confirmDelete } from '@/lib/swal';
 
 export default function Offices({
     offices,
@@ -67,8 +68,14 @@ export default function Offices({
         }
     };
 
-    const handleDelete = (office: Office) => {
-        if (confirm(`Nonaktifkan kantor "${office.name}"?`)) {
+    const handleDelete = async (office: Office) => {
+        const ok = await confirmDelete({
+            itemName: office.name,
+            actionLabel: 'Nonaktifkan kantor',
+            text: 'Kantor akan dinonaktifkan dari pilihan aktif, sementara riwayat data tetap tersimpan.',
+            confirmText: 'Ya, Nonaktifkan',
+        });
+        if (ok) {
             router.delete(route('offices.destroy', office.id));
         }
     };

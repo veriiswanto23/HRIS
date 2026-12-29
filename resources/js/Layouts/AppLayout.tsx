@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import { Badge, FlashBanner } from '@/Components/UI';
 import { cn, roleBadgeTone } from '@/lib/format';
+import { toastError, toastSuccess, toastWarning } from '@/lib/swal';
 import type { SharedProps } from '@/types';
 
 const SIDEBAR_SCROLL_KEY = 'hris_sidebar_scroll_top';
@@ -91,8 +92,25 @@ export default function AppLayout({
     const desktopNavRef = useRef<HTMLElement>(null);
     const mobileNavRef = useRef<HTMLElement>(null);
 
+    const lastFlashKeyRef = useRef<string>('');
+
     useEffect(() => {
         setDismissedFlash(null);
+        const key = `${flash.success ?? ''}|${flash.error ?? ''}|${flash.warning ?? ''}`;
+        if (!flash.success && !flash.error && !flash.warning) {
+            lastFlashKeyRef.current = '';
+            return;
+        }
+        if (lastFlashKeyRef.current === key) return;
+        lastFlashKeyRef.current = key;
+
+        if (flash.success) {
+            toastSuccess(flash.success);
+        } else if (flash.error) {
+            toastError(flash.error);
+        } else if (flash.warning) {
+            toastWarning(flash.warning);
+        }
     }, [flash.success, flash.error, flash.warning]);
 
     const currentUrl = typeof window !== 'undefined' ? window.location.pathname : '';
@@ -423,7 +441,6 @@ export default function AppLayout({
     };
 
     const flashKey = `${flash.success ?? ''}|${flash.error ?? ''}|${flash.warning ?? ''}`;
-    const showSuccess = flash.success && dismissedFlash !== flashKey;
     const showError = flash.error && dismissedFlash !== flashKey;
     const showWarning = flash.warning && dismissedFlash !== flashKey;
 
@@ -633,15 +650,8 @@ export default function AppLayout({
                             user?.role === 'teknisi_cam_gps' && 'pb-24 lg:pb-6',
                         )}
                     >
-                        {(showSuccess || showError || showWarning) && (
+                        {(showError || showWarning) && (
                             <div className="mb-5 space-y-2.5">
-                                {showSuccess && (
-                                    <FlashBanner
-                                        type="success"
-                                        message={flash.success!}
-                                        onDismiss={() => setDismissedFlash(flashKey)}
-                                    />
-                                )}
                                 {showError && (
                                     <FlashBanner
                                         type="error"
