@@ -384,4 +384,77 @@ class LeaveOvertimeStage3Test extends TestCase
             'reason' => 'Periode sudah tutup',
         ])->assertSessionHasErrors('work_date');
     }
+
+    public function test_overtime_form_pdf_download_and_signed_form_upload_with_anti_idor(): void
+    {
+        Storage::fake('local');
+
+        $workDate = Carbon::now('Asia/Jakarta')->addDays(3)->toDateString();
+        $this->actingAs($this->empUserA)->post('/lembur', [
+            'work_date' => $workDate,
+            'start_time' => '17:00',
+            'end_time' => '19:00',
+            'compensation_type' => 'uang',
+            'reason' => 'Pemeliharaan kamera area dermaga',
+        ])->assertRedirect();
+
+        $ot = OvertimeRequest::latest('id')->firstOrFail();
+
+        // 1. Download template kosong PDF
+        $blankRes = $this->actingAs($this->empUserA)->get(route('overtimes.form.blank'));
+        $blankRes->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $blankRes->headers->get('Content-Type'));
+
+        // 2. Download PDF terisi: owner, SPV cakupan, dan HR boleh; karyawan lain (B) 403
+        $pdfRes = $this->actingAs($this->empUserA)->get(route('overtimes.form.pdf', $ot->id));
+        $pdfRes->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $pdfRes->headers->get('Content-Type'));
+        $this->actingAs($this->spvA)->get(route('overtimes.form.pdf', $ot->id))->assertOk();
+        $this->actingAs($this->hr)->get(route('overtimes.form.pdf', $ot->id))->assertOk();
+        $this->actingAs($this->empUserB)->get(route('overtimes.form.pdf', $ot->id))->assertForbidden();
+
+        // 3. Validasi format file: .txt ditolak
+        $this->actingAs($this->empUserA)->post(route('overtimes.signed-form.upload', $ot->id), [
+            'signed_form' => UploadedFile::fake()->create('note.txt', 10, 'text/plain'),
+        ])->assertSessionHasErrors('signed_form');
+
+        // 4. Anti-IDOR upload: karyawan B tidak boleh unggah ke lembur karyawan A
+        $this->actingAs($this->empUserB)->post(route('overtimes.signed-form.upload', $ot->id), [
+            'signed_form' => UploadedFile::fake()->create('form-ttd.pdf', 120, 'application/pdf'),
+        ])->assertForbidden();
+
+        // 5. Karyawan A unggah form TTD (PDF) -> sukses, tersimpan privat & tercatat audit log
+        $this->actingAs($this->empUserA)->post(route('overtimes.signed-form.upload', $ot->id), [
+            'signed_form' => UploadedFile::fake()->create('spl-ttd-1.pdf', 150, 'application/pdf'),
+        ])->assertRedirect();
+
+        $ot->refresh();
+        $firstPath = $ot->signed_form_path;
+        $this->assertNotNull($firstPath);
+        $this->assertSame('spl-ttd-1.pdf', $ot->signed_form_original_name);
+        Storage::disk('local')->assertExists($firstPath);
+        $this->assertTrue(\App\Models\AuditLog::where('action', 'overtime_signed_form_uploaded')->exists());
+
+        // 6. Download form TTD: owner & HR boleh dengan header nosniff; karyawan B 403
+        $dlRes = $this->actingAs($this->empUserA)->get(route('overtimes.signed-form.download', $ot->id));
+        $dlRes->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->actingAs($this->hr)->get(route('overtimes.signed-form.download', $ot->id))->assertOk();
+        $this->actingAs($this->empUserB)->get(route('overtimes.signed-form.download', $ot->id))->assertForbidden();
+
+        // 7. Ganti file form TTD -> file lama terhapus dari penyimpanan privat
+        $this->actingAs($this->empUserA)->post(route('overtimes.signed-form.upload', $ot->id), [
+            'signed_form' => UploadedFile::fake()->image('spl-ttd-2.jpg'),
+        ])->assertRedirect();
+
+        $ot->refresh();
+        $this->assertNotSame($firstPath, $ot->signed_form_path);
+        Storage::disk('local')->assertMissing($firstPath);
+        Storage::disk('local')->assertExists($ot->signed_form_path);
+
+        // 8. Setelah lembur terkunci -> tidak boleh unggah/ganti form TTD
+        $ot->update(['is_locked' => true]);
+        $this->actingAs($this->empUserA)->post(route('overtimes.signed-form.upload', $ot->id), [
+            'signed_form' => UploadedFile::fake()->create('spl-ttd-3.pdf', 100, 'application/pdf'),
+        ])->assertForbidden();
+    }
 }

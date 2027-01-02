@@ -4,17 +4,23 @@ namespace App\Http\Controllers;
 
 use App\Enums\UserRole;
 use App\Models\ApprovalLog;
+use App\Models\CompanySetting;
 use App\Models\Employee;
 use App\Models\OvertimePeriodLock;
 use App\Models\OvertimeRequest;
 use App\Services\AuditLogger;
 use App\Services\OvertimeService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class OvertimeController extends Controller
 {
@@ -30,6 +36,7 @@ class OvertimeController extends Controller
 
         $query = OvertimeRequest::query()->with([
             'employee:id,employee_number,full_name',
+            'signedFormUploader:id,name',
             'approvalLogs.approver:id,name',
         ]);
 
@@ -69,6 +76,13 @@ class OvertimeController extends Controller
                     'current_step' => $ot->current_step,
                     'is_locked' => (bool) $ot->is_locked,
                     'can_approve_now' => $this->canApproveNow($user, $ot),
+                    'has_signed_form' => ! empty($ot->signed_form_path),
+                    'signed_form_name' => $ot->signed_form_original_name,
+                    'signed_form_mime' => $ot->signed_form_mime,
+                    'signed_form_size' => $ot->signed_form_size,
+                    'signed_form_uploaded_at' => $ot->signed_form_uploaded_at?->timezone('Asia/Jakarta')->format('d/m/Y H:i'),
+                    'signed_form_uploader_name' => $ot->signedFormUploader?->name,
+                    'can_upload_signed_form' => $this->canUploadSignedForm($user, $ot),
                 ];
             });
 
@@ -144,6 +158,131 @@ class OvertimeController extends Controller
         return back()->with('success', "Pengajuan lembur ({$plannedMinutes} menit, kategori {$category}) berhasil dikirim.");
     }
 
+    /**
+     * Unduh template kosong Formulir Perintah & Pengajuan Lembur (SPL) ber-Kop Surat.
+     */
+    public function downloadBlankForm(): HttpResponse
+    {
+        $company = CompanySetting::current();
+        $pdf = Pdf::loadView('pdf.overtime-form', [
+            'company' => $company,
+            'overtime' => null,
+            'employee' => null,
+            'actualMinutes' => null,
+            'docNumber' => 'SPL/'.now('Asia/Jakarta')->format('Y/m').'/________',
+        ])->setPaper('a4');
+
+        return $pdf->download('form-lembur-kosong.pdf');
+    }
+
+    /**
+     * Unduh Formulir Perintah & Pengajuan Lembur (PDF) yang sudah terisi sesuai pengajuan.
+     */
+    public function downloadForm(Request $request, OvertimeRequest $overtimeRequest): HttpResponse
+    {
+        $user = $request->user();
+        abort_unless($this->canAccessRequest($user, $overtimeRequest), 403, 'Anda tidak berhak mengunduh form lembur ini.');
+
+        $overtimeRequest->load([
+            'employee.position',
+            'employee.department',
+            'employee.directSupervisor',
+            'employee.activePlacement.region',
+            'employee.activePlacement.site',
+        ]);
+
+        $company = CompanySetting::current();
+        $date = Carbon::parse($overtimeRequest->work_date, OvertimeService::TIMEZONE);
+        $docNumber = sprintf('SPL/%s/%s/%04d', $date->format('Y'), $date->format('m'), $overtimeRequest->id);
+        $actualMinutes = $overtimeRequest->actual_minutes ?? $this->overtimeService->computeActualMinutes($overtimeRequest);
+
+        $pdf = Pdf::loadView('pdf.overtime-form', [
+            'company' => $company,
+            'overtime' => $overtimeRequest,
+            'employee' => $overtimeRequest->employee,
+            'actualMinutes' => $actualMinutes,
+            'docNumber' => $docNumber,
+        ])->setPaper('a4');
+
+        $filename = sprintf(
+            'form-lembur-%s-%s.pdf',
+            $overtimeRequest->employee?->employee_number ?? $overtimeRequest->id,
+            $date->format('Y-m-d'),
+        );
+
+        return $pdf->download($filename);
+    }
+
+    /**
+     * Unggah formulir lembur yang sudah ditandatangani (PDF/JPG/PNG/WebP maks. 5 MB, penyimpanan privat).
+     */
+    public function uploadSignedForm(Request $request, OvertimeRequest $overtimeRequest): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($this->canUploadSignedForm($user, $overtimeRequest), 403, 'Anda tidak berwenang mengunggah form lembur untuk pengajuan ini.');
+
+        $request->validate([
+            'signed_form' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:5120'],
+        ], [
+            'signed_form.required' => 'Silakan pilih file formulir lembur yang sudah ditandatangani.',
+            'signed_form.mimes' => 'Format file harus PDF, JPG, JPEG, PNG, atau WebP.',
+            'signed_form.max' => 'Ukuran file maksimal 5 MB.',
+        ]);
+
+        $file = $request->file('signed_form');
+        $ext = strtolower($file->getClientOriginalExtension() ?: $file->guessExtension() ?: 'pdf');
+        $newPath = sprintf('overtime-forms/%s/%s.%s', now('Asia/Jakarta')->format('Y-m'), Str::uuid()->toString(), $ext);
+
+        Storage::disk('local')->put($newPath, file_get_contents($file->getRealPath()));
+
+        $oldPath = $overtimeRequest->signed_form_path;
+        $originalName = $file->getClientOriginalName();
+
+        $overtimeRequest->update([
+            'signed_form_path' => $newPath,
+            'signed_form_original_name' => $originalName,
+            'signed_form_mime' => $file->getMimeType() ?: 'application/octet-stream',
+            'signed_form_size' => (int) $file->getSize(),
+            'signed_form_uploaded_by' => $user->id,
+            'signed_form_uploaded_at' => now(),
+        ]);
+
+        if ($oldPath && $oldPath !== $newPath && Storage::disk('local')->exists($oldPath)) {
+            Storage::disk('local')->delete($oldPath);
+        }
+
+        AuditLogger::log(
+            action: 'overtime_signed_form_uploaded',
+            auditable: $overtimeRequest,
+            oldValues: $oldPath ? ['signed_form_path' => $oldPath] : null,
+            newValues: ['signed_form_original_name' => $originalName, 'signed_form_mime' => $overtimeRequest->signed_form_mime, 'signed_form_size' => $overtimeRequest->signed_form_size],
+            description: "Mengunggah form lembur bertanda tangan untuk pengajuan #{$overtimeRequest->id}",
+            actor: $user,
+        );
+
+        return back()->with('success', 'Form lembur yang sudah ditandatangani berhasil diunggah.');
+    }
+
+    /**
+     * Lihat / unduh file form lembur bertanda tangan dari penyimpanan privat (anti-IDOR).
+     */
+    public function downloadSignedForm(Request $request, OvertimeRequest $overtimeRequest): StreamedResponse
+    {
+        $user = $request->user();
+        abort_unless($this->canAccessRequest($user, $overtimeRequest), 403, 'Anda tidak berhak membuka form lembur ini.');
+        abort_unless($overtimeRequest->signed_form_path && Storage::disk('local')->exists($overtimeRequest->signed_form_path), 404, 'File form lembur bertanda tangan belum tersedia.');
+
+        $safeName = $overtimeRequest->signed_form_original_name
+            ? preg_replace('/[^A-Za-z0-9._-]/', '_', $overtimeRequest->signed_form_original_name)
+            : basename($overtimeRequest->signed_form_path);
+
+        return Storage::disk('local')->response($overtimeRequest->signed_form_path, $safeName, [
+            'Content-Type' => $overtimeRequest->signed_form_mime ?: 'application/octet-stream',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store, max-age=0',
+        ]);
+    }
+
     public function decide(Request $request, OvertimeRequest $overtimeRequest): RedirectResponse
     {
         $user = $request->user();
@@ -192,6 +331,44 @@ class OvertimeController extends Controller
         });
 
         return back()->with('success', "Periode lembur {$period} telah ditutup dan jam lembur sah dikunci.");
+    }
+
+    private function canAccessRequest($user, OvertimeRequest $ot): bool
+    {
+        if ($user->role->hasGlobalVisibility()) {
+            return true;
+        }
+
+        if ($user->employee_id && (int) $user->employee_id === (int) $ot->employee_id) {
+            return true;
+        }
+
+        if ($user->role->isScopedSupervisor()) {
+            return Employee::visibleTo($user)->whereKey($ot->employee_id)->exists();
+        }
+
+        return false;
+    }
+
+    private function canUploadSignedForm($user, OvertimeRequest $ot): bool
+    {
+        if ($ot->is_locked || $ot->status === 'ditolak') {
+            return false;
+        }
+
+        if ($user->hasRole(UserRole::SUPER_ADMIN, UserRole::HR)) {
+            return true;
+        }
+
+        if ($user->employee_id && (int) $user->employee_id === (int) $ot->employee_id) {
+            return true;
+        }
+
+        if ($user->role->isScopedSupervisor()) {
+            return Employee::visibleTo($user)->whereKey($ot->employee_id)->exists();
+        }
+
+        return false;
     }
 
     private function canApproveNow($user, OvertimeRequest $ot): bool

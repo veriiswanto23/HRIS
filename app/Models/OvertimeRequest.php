@@ -25,6 +25,12 @@ class OvertimeRequest extends Model
         'is_locked',
         'submitted_at',
         'finalized_at',
+        'signed_form_path',
+        'signed_form_original_name',
+        'signed_form_mime',
+        'signed_form_size',
+        'signed_form_uploaded_by',
+        'signed_form_uploaded_at',
     ];
 
     protected function casts(): array
@@ -39,12 +45,19 @@ class OvertimeRequest extends Model
             'is_locked' => 'boolean',
             'submitted_at' => 'datetime',
             'finalized_at' => 'datetime',
+            'signed_form_size' => 'integer',
+            'signed_form_uploaded_at' => 'datetime',
         ];
     }
 
     public function employee(): BelongsTo
     {
         return $this->belongsTo(Employee::class);
+    }
+
+    public function signedFormUploader(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'signed_form_uploaded_by');
     }
 
     public function approvalLogs(): HasMany

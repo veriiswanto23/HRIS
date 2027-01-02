@@ -116,7 +116,11 @@ Route::middleware(['auth', 'active'])->group(function () {
 
         Route::prefix('lembur')->group(function () {
             Route::get('/', [OvertimeController::class, 'index'])->name('overtimes.index');
+            Route::get('/form-kosong', [OvertimeController::class, 'downloadBlankForm'])->name('overtimes.form.blank');
             Route::post('/', [OvertimeController::class, 'store'])->name('overtimes.store');
+            Route::get('/{overtimeRequest}/form-pdf', [OvertimeController::class, 'downloadForm'])->name('overtimes.form.pdf');
+            Route::post('/{overtimeRequest}/form-ttd', [OvertimeController::class, 'uploadSignedForm'])->name('overtimes.signed-form.upload');
+            Route::get('/{overtimeRequest}/form-ttd', [OvertimeController::class, 'downloadSignedForm'])->name('overtimes.signed-form.download');
             Route::post('/{overtimeRequest}/decide', [OvertimeController::class, 'decide'])->name('overtimes.decide');
             Route::post('/kunci-periode', [OvertimeController::class, 'lockPeriod'])->name('overtimes.lock');
         });
