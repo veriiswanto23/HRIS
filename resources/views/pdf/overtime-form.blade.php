@@ -171,7 +171,7 @@
                 <div class="sig-role">Menyetujui</div>
                 <div class="sig-sub">HR / Manajemen</div>
                 <div class="sig-space" style="height:52px;"></div>
-                <div class="sig-name">{{ $company->signatory_name ?: '( .............................. )' }}</div>
+                <div class="sig-name">( .............................. )</div>
                 <div class="sig-sub">{{ $company->signatory_title ?: 'Human Resources' }}</div>
             </td>
         </tr>

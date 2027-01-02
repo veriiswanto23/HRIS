@@ -426,8 +426,10 @@ class LeaveOvertimeStage3Test extends TestCase
         $this->empA->unsetRelation('activePlacement')->load(['activePlacement.site']);
         $this->assertSame('Surabaya', $resolveLoc->invoke($controller, $this->empA, \App\Models\CompanySetting::current()));
 
+        $company = \App\Models\CompanySetting::current();
+        $company->signatory_name = 'Nama HR Perusahaan';
         $renderedHtml = view('pdf.overtime-form', [
-            'company' => \App\Models\CompanySetting::current(),
+            'company' => $company,
             'overtime' => null,
             'employee' => $this->empA,
             'actualMinutes' => null,
@@ -439,6 +441,7 @@ class LeaveOvertimeStage3Test extends TestCase
         $this->assertStringContainsString($this->empA->employee_number, $renderedHtml);
         $this->assertStringContainsString('Pengawas Terminal', $renderedHtml);
         $this->assertStringContainsString('Manggis, Karangasem,', $renderedHtml);
+        $this->assertStringNotContainsString('Nama HR Perusahaan', $renderedHtml);
 
         // 2. Download PDF terisi: owner, SPV cakupan, dan HR boleh; karyawan lain (B) 403
         $pdfRes = $this->actingAs($this->empUserA)->get(route('overtimes.form.pdf', $ot->id));
