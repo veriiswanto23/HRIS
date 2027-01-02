@@ -149,7 +149,7 @@
     </div>
 
     <p style="margin: 12px 0 4px; text-align: right; font-size: 9.5px;">
-        {{ $company->city ?: 'Surabaya' }}, {{ $overtime?->work_date ? \Carbon\Carbon::parse($overtime->work_date)->locale('id')->translatedFormat('d F Y') : now('Asia/Jakarta')->translatedFormat('d F Y') }}
+        {{ $formLocation ?: ($company->city ?: 'Surabaya') }}, {{ $overtime?->work_date ? \Carbon\Carbon::parse($overtime->work_date)->locale('id')->translatedFormat('d F Y') : now('Asia/Jakarta')->translatedFormat('d F Y') }}
     </p>
 
     <table class="sig">
@@ -162,9 +162,9 @@
             </td>
             <td>
                 <div class="sig-role">Mengetahui</div>
-                <div class="sig-sub">Control Room / Command Center</div>
+                <div class="sig-sub">Pengawas Terminal</div>
                 <div class="sig-space" style="height:52px;"></div>
-                <div class="sig-name">{{ $employee?->directSupervisor?->full_name ?? '( .............................. )' }}</div>
+                <div class="sig-name">{{ ($terminalSupervisorName ?? $employee?->directSupervisor?->full_name) ?: '( .............................. )' }}</div>
                 <div class="sig-sub">Tanggal: ____ / ____ / ______</div>
             </td>
             <td>

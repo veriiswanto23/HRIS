@@ -159,20 +159,42 @@ class OvertimeController extends Controller
     }
 
     /**
-     * Unduh template kosong Formulir Perintah & Pengajuan Lembur (SPL) ber-Kop Surat.
+     * Unduh formulir Perintah & Pengajuan Lembur (SPL) ber-Kop Surat.
+     * Jika yang mengunduh memiliki data karyawan, Bagian A & nama pemohon otomatis terisi.
      */
-    public function downloadBlankForm(): HttpResponse
+    public function downloadBlankForm(Request $request): HttpResponse
     {
+        $user = $request->user();
+        $employee = null;
+        if ($user?->employee_id) {
+            $employee = Employee::with([
+                'position',
+                'department',
+                'directSupervisor',
+                'activePlacement.region',
+                'activePlacement.site.supervisor',
+                'activePlacement.office',
+            ])->find($user->employee_id);
+        }
+
         $company = CompanySetting::current();
+        $formLocation = $this->resolveFormLocation($employee, $company);
+
         $pdf = Pdf::loadView('pdf.overtime-form', [
             'company' => $company,
             'overtime' => null,
-            'employee' => null,
+            'employee' => $employee,
             'actualMinutes' => null,
+            'formLocation' => $formLocation,
+            'terminalSupervisorName' => $this->resolveTerminalSupervisorName($employee),
             'docNumber' => 'SPL/'.now('Asia/Jakarta')->format('Y/m').'/________',
         ])->setPaper('a4');
 
-        return $pdf->download('form-lembur-kosong.pdf');
+        $filename = $employee
+            ? sprintf('form-lembur-%s.pdf', $employee->employee_number)
+            : 'form-lembur-kosong.pdf';
+
+        return $pdf->download($filename);
     }
 
     /**
@@ -188,19 +210,23 @@ class OvertimeController extends Controller
             'employee.department',
             'employee.directSupervisor',
             'employee.activePlacement.region',
-            'employee.activePlacement.site',
+            'employee.activePlacement.site.supervisor',
+            'employee.activePlacement.office',
         ]);
 
         $company = CompanySetting::current();
         $date = Carbon::parse($overtimeRequest->work_date, OvertimeService::TIMEZONE);
         $docNumber = sprintf('SPL/%s/%s/%04d', $date->format('Y'), $date->format('m'), $overtimeRequest->id);
         $actualMinutes = $overtimeRequest->actual_minutes ?? $this->overtimeService->computeActualMinutes($overtimeRequest);
+        $formLocation = $this->resolveFormLocation($overtimeRequest->employee, $company);
 
         $pdf = Pdf::loadView('pdf.overtime-form', [
             'company' => $company,
             'overtime' => $overtimeRequest,
             'employee' => $overtimeRequest->employee,
             'actualMinutes' => $actualMinutes,
+            'formLocation' => $formLocation,
+            'terminalSupervisorName' => $this->resolveTerminalSupervisorName($overtimeRequest->employee),
             'docNumber' => $docNumber,
         ])->setPaper('a4');
 
@@ -391,5 +417,67 @@ class OvertimeController extends Controller
         }
 
         return false;
+    }
+
+    /**
+     * Tentukan nama kota/lokasi tanggal tanda tangan dari alamat site/penempatan karyawan.
+     */
+    private function resolveFormLocation(?Employee $employee, CompanySetting $company): string
+    {
+        $rawAddress = trim((string) (
+            $employee?->activePlacement?->site?->address
+            ?: $employee?->activePlacement?->office?->address
+            ?: ''
+        ));
+
+        if ($rawAddress !== '') {
+            $provinces = [
+                'aceh', 'sumatera utara', 'sumatera barat', 'riau', 'kepulauan riau', 'jambi',
+                'sumatera selatan', 'kepulauan bangka belitung', 'bengkulu', 'lampung',
+                'dki jakarta', 'jawa barat', 'jawa tengah', 'di yogyakarta', 'yogyakarta',
+                'jawa timur', 'banten', 'bali', 'nusa tenggara barat', 'ntb',
+                'nusa tenggara timur', 'ntt', 'kalimantan barat', 'kalimantan tengah',
+                'kalimantan selatan', 'kalimantan timur', 'kalimantan utara',
+                'sulawesi utara', 'sulawesi tengah', 'sulawesi selatan', 'sulawesi tenggara',
+                'gorontalo', 'sulawesi barat', 'maluku', 'maluku utara', 'papua', 'papua barat',
+            ];
+
+            $parts = array_values(array_filter(array_map('trim', explode(',', $rawAddress))));
+            if (count($parts) > 1 && in_array(mb_strtolower(end($parts)), $provinces, true)) {
+                array_pop($parts);
+            }
+
+            if (count($parts) >= 2 && preg_match('/^(jl\.?|jalan|kawasan|komp\.?|komplek|rt\.?|rw\.?)\b/i', $parts[0])) {
+                return (string) end($parts);
+            }
+
+            if (! empty($parts)) {
+                return implode(', ', $parts);
+            }
+        }
+
+        if ($employee?->activePlacement?->region?->name) {
+            return (string) $employee->activePlacement->region->name;
+        }
+
+        return $company->city ?: 'Surabaya';
+    }
+
+    /**
+     * Nama Pengawas Terminal untuk kolom tanda tangan "Mengetahui".
+     */
+    private function resolveTerminalSupervisorName(?Employee $employee): ?string
+    {
+        if ($employee?->directSupervisor?->full_name) {
+            return $employee->directSupervisor->full_name;
+        }
+
+        $siteSupervisorName = $employee?->activePlacement?->site?->supervisor?->name;
+        if (! $siteSupervisorName) {
+            return null;
+        }
+
+        // Bersihkan label contoh/role dalam tanda kurung agar nama pada garis TTD lebih rapi
+        return trim((string) preg_replace('/\s*\([^)]*\)\s*/', ' ', str_replace('[CONTOH]', '', $siteSupervisorName)));
     }
 }

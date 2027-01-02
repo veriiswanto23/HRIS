@@ -400,10 +400,45 @@ class LeaveOvertimeStage3Test extends TestCase
 
         $ot = OvertimeRequest::latest('id')->firstOrFail();
 
-        // 1. Download template kosong PDF
+        // 1. Download template oleh karyawan otomatis berisi data karyawan (filename pakai NIK)
         $blankRes = $this->actingAs($this->empUserA)->get(route('overtimes.form.blank'));
         $blankRes->assertOk();
         $this->assertStringContainsString('application/pdf', (string) $blankRes->headers->get('Content-Type'));
+        $this->assertStringContainsString($this->empA->employee_number, (string) $blankRes->headers->get('Content-Disposition'));
+
+        // User tanpa karyawan (HR tanpa employee_id) -> template kosong umum
+        $adminWithoutEmp = User::where('role', UserRole::SUPER_ADMIN)->whereNull('employee_id')->first();
+        if ($adminWithoutEmp) {
+            $emptyRes = $this->actingAs($adminWithoutEmp)->get(route('overtimes.form.blank'));
+            $emptyRes->assertOk();
+            $this->assertStringContainsString('form-lembur-kosong.pdf', (string) $emptyRes->headers->get('Content-Disposition'));
+        }
+
+        // Pastikan template PDF memuat nama karyawan, label Pengawas Terminal, dan alamat penempatan site
+        $this->siteA->update(['address' => 'Manggis, Karangasem, Bali']);
+        $this->empA->load(['position', 'department', 'directSupervisor', 'activePlacement.region', 'activePlacement.site.supervisor', 'activePlacement.office']);
+        $controller = app(\App\Http\Controllers\OvertimeController::class);
+        $resolveLoc = new \ReflectionMethod($controller, 'resolveFormLocation');
+        $resolvedLocation = $resolveLoc->invoke($controller, $this->empA, \App\Models\CompanySetting::current());
+        $this->assertSame('Manggis, Karangasem', $resolvedLocation);
+
+        $this->siteA->update(['address' => 'Kawasan Pelabuhan Tanjung Perak, Surabaya']);
+        $this->empA->unsetRelation('activePlacement')->load(['activePlacement.site']);
+        $this->assertSame('Surabaya', $resolveLoc->invoke($controller, $this->empA, \App\Models\CompanySetting::current()));
+
+        $renderedHtml = view('pdf.overtime-form', [
+            'company' => \App\Models\CompanySetting::current(),
+            'overtime' => null,
+            'employee' => $this->empA,
+            'actualMinutes' => null,
+            'formLocation' => $resolvedLocation,
+            'terminalSupervisorName' => 'Pengawas A',
+            'docNumber' => 'SPL/2027/01/________',
+        ])->render();
+        $this->assertStringContainsString($this->empA->full_name, $renderedHtml);
+        $this->assertStringContainsString($this->empA->employee_number, $renderedHtml);
+        $this->assertStringContainsString('Pengawas Terminal', $renderedHtml);
+        $this->assertStringContainsString('Manggis, Karangasem,', $renderedHtml);
 
         // 2. Download PDF terisi: owner, SPV cakupan, dan HR boleh; karyawan lain (B) 403
         $pdfRes = $this->actingAs($this->empUserA)->get(route('overtimes.form.pdf', $ot->id));
