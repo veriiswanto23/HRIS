@@ -335,5 +335,8 @@ class Stage2Seeder extends Seeder
                 'created_at' => now(),
             ]);
         }
+
+        // Muat jadwal aktual Januari 2027 dari 4 PDF roster terminal
+        $this->call(Jan2027RosterSeeder::class);
     }
 }

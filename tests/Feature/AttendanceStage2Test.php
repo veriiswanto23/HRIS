@@ -602,5 +602,46 @@ class AttendanceStage2Test extends TestCase
         $this->assertTrue(
             (bool) Roster::where('employee_id', $this->empA->id)->where('work_date', '2027-01-10')->value('is_day_off')
         );
+
+        // Verifikasi Jan2027RosterSeeder memuat 22 karyawan x 31 hari = 682 jadwal secara idempoten
+        $jan2027EmpNumbers = array_merge(
+            ['MGS-01', 'MGS-02', 'MGS-03', 'MGS-04'],
+            ['BWI-01', 'BWI-02', 'BWI-03', 'BWI-04'],
+            ['GRS-01', 'GRS-02', 'GRS-03', 'GRS-04', 'GRS-05', 'GRS-06', 'GRS-07', 'GRS-08'],
+            ['PRK-01', 'PRK-02', 'PRK-03', 'PRK-04', 'PRK-05', 'PRK-06'],
+        );
+        $jan2027EmpIds = Employee::whereIn('employee_number', $jan2027EmpNumbers)->pluck('id');
+        $this->assertCount(22, $jan2027EmpIds);
+        $this->assertSame(
+            682,
+            Roster::whereIn('employee_id', $jan2027EmpIds)
+                ->whereBetween('work_date', ['2027-01-01', '2027-01-31'])
+                ->count()
+        );
+
+        // Spot-check sel sesuai PDF:
+        // - MGS-01 (Muhammad Akhya Fajar) 2027-01-01 = P, 2027-01-11 = S, 2027-01-03 = L
+        $mgs01 = Employee::where('employee_number', 'MGS-01')->firstOrFail();
+        $this->assertSame('P', Roster::with('shift')->where('employee_id', $mgs01->id)->where('work_date', '2027-01-01')->first()->shift?->code);
+        $this->assertSame('S', Roster::with('shift')->where('employee_id', $mgs01->id)->where('work_date', '2027-01-11')->first()->shift?->code);
+        $this->assertTrue((bool) Roster::where('employee_id', $mgs01->id)->where('work_date', '2027-01-03')->value('is_day_off'));
+
+        // - GRS-01 (Zuhair Almu Farid Badjidih) 2027-01-01 = M (malam)
+        $grs01 = Employee::where('employee_number', 'GRS-01')->firstOrFail();
+        $this->assertSame('M', Roster::with('shift')->where('employee_id', $grs01->id)->where('work_date', '2027-01-01')->first()->shift?->code);
+
+        // - PRK-01 (Hadiansyah Rachmawan Putra) 2027-01-01 = S2, 2027-01-11 = S1
+        $prk01 = Employee::where('employee_number', 'PRK-01')->firstOrFail();
+        $this->assertSame('S2', Roster::with('shift')->where('employee_id', $prk01->id)->where('work_date', '2027-01-01')->first()->shift?->code);
+        $this->assertSame('S1', Roster::with('shift')->where('employee_id', $prk01->id)->where('work_date', '2027-01-11')->first()->shift?->code);
+
+        // Idempotensi: dijalankan ulang tidak menambah duplikasi
+        $this->seed(\Database\Seeders\Jan2027RosterSeeder::class);
+        $this->assertSame(
+            682,
+            Roster::whereIn('employee_id', $jan2027EmpIds)
+                ->whereBetween('work_date', ['2027-01-01', '2027-01-31'])
+                ->count()
+        );
     }
 }
