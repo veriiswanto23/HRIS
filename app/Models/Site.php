@@ -20,6 +20,7 @@ class Site extends Model
         'latitude',
         'longitude',
         'attendance_radius_meters',
+        'schedule_type',
         'supervisor_user_id',
         'is_active',
     ];

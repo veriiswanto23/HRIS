@@ -109,6 +109,7 @@ export interface Site {
     latitude: string | number;
     longitude: string | number;
     attendance_radius_meters: number;
+    schedule_type?: 'shift' | 'non_shift';
     supervisor_user_id: number | null;
     is_active: boolean;
     region?: {

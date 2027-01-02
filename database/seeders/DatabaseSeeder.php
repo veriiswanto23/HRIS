@@ -113,16 +113,16 @@ class DatabaseSeeder extends Seeder
 
         // 5. Site (dengan koordinat GPS & radius absensi untuk 10 wilayah)
         $siteDefs = [
-            ['code' => 'SITE-KR01', 'region' => 'WIL-KR', 'name' => 'Site Kantor Regional', 'address' => 'Surabaya, Jawa Timur', 'lat' => -7.2574719, 'lng' => 112.7520883, 'radius' => 150, 'spv' => $cmdCenter->id],
-            ['code' => 'SITE-TLPG-PRK', 'region' => 'WIL-TLPG-PRK', 'name' => 'Site Terminal LPG Tj. Perak', 'address' => 'Kawasan Pelabuhan Tanjung Perak, Surabaya', 'lat' => -7.2041000, 'lng' => 112.7347000, 'radius' => 200, 'spv' => $ctrlRoom->id],
-            ['code' => 'SITE-TLPG-GRS', 'region' => 'WIL-TLPG-GRS', 'name' => 'Site Terminal LPG MEM Gresik', 'address' => 'Kawasan Industri Gresik, Jawa Timur', 'lat' => -7.1566500, 'lng' => 112.6555000, 'radius' => 200, 'spv' => $cmdCenter->id],
-            ['code' => 'SITE-TLPG-BWI', 'region' => 'WIL-TLPG-BWI', 'name' => 'Site Terminal LPG Banyuwangi', 'address' => 'Banyuwangi, Jawa Timur', 'lat' => -8.2192335, 'lng' => 114.3692267, 'radius' => 200, 'spv' => null],
-            ['code' => 'SITE-TLPG-MGS', 'region' => 'WIL-TLPG-MGS', 'name' => 'Site Terminal LPG Manggis', 'address' => 'Manggis, Karangasem, Bali', 'lat' => -8.5042000, 'lng' => 115.5150000, 'radius' => 200, 'spv' => null],
-            ['code' => 'SITE-TLPG-BMA', 'region' => 'WIL-TLPG-BMA', 'name' => 'Site Terminal LPG Bima', 'address' => 'Bima, Nusa Tenggara Barat', 'lat' => -8.4606000, 'lng' => 118.7277000, 'radius' => 200, 'spv' => null],
-            ['code' => 'SITE-TLPG-LBK', 'region' => 'WIL-TLPG-LBK', 'name' => 'Site Terminal LPG Lombok', 'address' => 'Lombok, Nusa Tenggara Barat', 'lat' => -8.6500000, 'lng' => 116.1000000, 'radius' => 200, 'spv' => null],
-            ['code' => 'SITE-IT-MGS', 'region' => 'WIL-IT-MGS', 'name' => 'Site Integrated Terminal Manggis', 'address' => 'Manggis, Karangasem, Bali', 'lat' => -8.5060000, 'lng' => 115.5180000, 'radius' => 220, 'spv' => null],
-            ['code' => 'SITE-IT-MME', 'region' => 'WIL-IT-MME', 'name' => 'Site Integrated Terminal Maumere', 'address' => 'Maumere, Sikka, NTT', 'lat' => -8.6211000, 'lng' => 122.2156000, 'radius' => 220, 'spv' => null],
-            ['code' => 'SITE-IT-TNU', 'region' => 'WIL-IT-TNU', 'name' => 'Site Integrated Terminal Tenau', 'address' => 'Tenau, Kupang, NTT', 'lat' => -10.1972000, 'lng' => 123.5249000, 'radius' => 220, 'spv' => null],
+            ['code' => 'SITE-KR01', 'region' => 'WIL-KR', 'name' => 'Site Kantor Regional', 'address' => 'Surabaya, Jawa Timur', 'lat' => -7.2574719, 'lng' => 112.7520883, 'radius' => 150, 'schedule_type' => 'non_shift', 'spv' => $cmdCenter->id],
+            ['code' => 'SITE-TLPG-PRK', 'region' => 'WIL-TLPG-PRK', 'name' => 'Site Terminal LPG Tj. Perak', 'address' => 'Kawasan Pelabuhan Tanjung Perak, Surabaya', 'lat' => -7.2041000, 'lng' => 112.7347000, 'radius' => 200, 'schedule_type' => 'shift', 'spv' => $ctrlRoom->id],
+            ['code' => 'SITE-TLPG-GRS', 'region' => 'WIL-TLPG-GRS', 'name' => 'Site Terminal LPG MEM Gresik', 'address' => 'Kawasan Industri Gresik, Jawa Timur', 'lat' => -7.1566500, 'lng' => 112.6555000, 'radius' => 200, 'schedule_type' => 'shift', 'spv' => $cmdCenter->id],
+            ['code' => 'SITE-TLPG-BWI', 'region' => 'WIL-TLPG-BWI', 'name' => 'Site Terminal LPG Banyuwangi', 'address' => 'Banyuwangi, Jawa Timur', 'lat' => -8.2192335, 'lng' => 114.3692267, 'radius' => 200, 'schedule_type' => 'shift', 'spv' => null],
+            ['code' => 'SITE-TLPG-MGS', 'region' => 'WIL-TLPG-MGS', 'name' => 'Site Terminal LPG Manggis', 'address' => 'Manggis, Karangasem, Bali', 'lat' => -8.5042000, 'lng' => 115.5150000, 'radius' => 200, 'schedule_type' => 'shift', 'spv' => null],
+            ['code' => 'SITE-TLPG-BMA', 'region' => 'WIL-TLPG-BMA', 'name' => 'Site Terminal LPG Bima', 'address' => 'Bima, Nusa Tenggara Barat', 'lat' => -8.4606000, 'lng' => 118.7277000, 'radius' => 200, 'schedule_type' => 'non_shift', 'spv' => null],
+            ['code' => 'SITE-TLPG-LBK', 'region' => 'WIL-TLPG-LBK', 'name' => 'Site Terminal LPG Lombok', 'address' => 'Lombok, Nusa Tenggara Barat', 'lat' => -8.6500000, 'lng' => 116.1000000, 'radius' => 200, 'schedule_type' => 'non_shift', 'spv' => null],
+            ['code' => 'SITE-IT-MGS', 'region' => 'WIL-IT-MGS', 'name' => 'Site Integrated Terminal Manggis', 'address' => 'Manggis, Karangasem, Bali', 'lat' => -8.5060000, 'lng' => 115.5180000, 'radius' => 220, 'schedule_type' => 'non_shift', 'spv' => null],
+            ['code' => 'SITE-IT-MME', 'region' => 'WIL-IT-MME', 'name' => 'Site Integrated Terminal Maumere', 'address' => 'Maumere, Sikka, NTT', 'lat' => -8.6211000, 'lng' => 122.2156000, 'radius' => 220, 'schedule_type' => 'non_shift', 'spv' => null],
+            ['code' => 'SITE-IT-TNU', 'region' => 'WIL-IT-TNU', 'name' => 'Site Integrated Terminal Tenau', 'address' => 'Tenau, Kupang, NTT', 'lat' => -10.1972000, 'lng' => 123.5249000, 'radius' => 220, 'schedule_type' => 'non_shift', 'spv' => null],
         ];
 
         $sites = [];
@@ -136,6 +136,7 @@ class DatabaseSeeder extends Seeder
                     'latitude' => $s['lat'],
                     'longitude' => $s['lng'],
                     'attendance_radius_meters' => $s['radius'],
+                    'schedule_type' => $s['schedule_type'],
                     'supervisor_user_id' => $s['spv'],
                 ]
             );

@@ -30,12 +30,19 @@ class Stage2Seeder extends Seeder
 
         $admin = User::where('email', 'admin@contoh.internal')->first();
         $sitePerak = Site::where('code', 'SITE-TLPG-PRK')->first();
+        $siteGresik = Site::where('code', 'SITE-TLPG-GRS')->first();
+        $siteBwi = Site::where('code', 'SITE-TLPG-BWI')->first();
+        $siteManggis = Site::where('code', 'SITE-TLPG-MGS')->first();
 
-        // 1. Master Shift (Global + Khusus Site Terminal LPG Tj. Perak termasuk Shift Malam)
-        $shiftPagi = Shift::firstOrCreate(
-            ['site_id' => null, 'code' => 'PAGI'],
+        // Pastikan tipe jadwal site shift tersetel dengan benar
+        Site::whereIn('code', ['SITE-TLPG-PRK', 'SITE-TLPG-GRS', 'SITE-TLPG-BWI', 'SITE-TLPG-MGS'])
+            ->update(['schedule_type' => 'shift']);
+
+        // 1. Master Shift Global (Non-Shift / Reguler)
+        $shiftReg = Shift::firstOrCreate(
+            ['site_id' => null, 'code' => 'REG'],
             [
-                'name' => '[CONTOH] Shift Pagi Reguler',
+                'name' => 'Reguler (Non-Shift)',
                 'start_time' => '08:00:00',
                 'end_time' => '17:00:00',
                 'late_tolerance_minutes' => 15,
@@ -45,34 +52,148 @@ class Stage2Seeder extends Seeder
             ]
         );
 
-        $shiftSore = Shift::firstOrCreate(
-            ['site_id' => $sitePerak?->id, 'code' => 'SORE'],
-            [
-                'name' => '[CONTOH] Shift Sore Terminal LPG Tj. Perak',
-                'start_time' => '14:00:00',
-                'end_time' => '22:00:00',
-                'late_tolerance_minutes' => 15,
-                'is_overnight' => false,
-                'working_days' => [1, 2, 3, 4, 5, 6],
-                'is_active' => true,
-            ]
-        );
+        // 1a. Terminal LPG Tanjung Perak (2 Shift + Shift Dini Hari 02:00; Minggu libur)
+        $shiftPerakS1 = null;
+        $shiftPerakS2 = null;
+        if ($sitePerak) {
+            Shift::firstOrCreate(
+                ['site_id' => $sitePerak->id, 'code' => 'SD'],
+                [
+                    'name' => 'Shift Dini Hari (Perak)',
+                    'start_time' => '02:00:00',
+                    'end_time' => '10:00:00',
+                    'late_tolerance_minutes' => 15,
+                    'is_overnight' => false,
+                    'working_days' => [1, 2, 3, 4, 5, 6],
+                    'is_active' => true,
+                ]
+            );
+            $shiftPerakS1 = Shift::firstOrCreate(
+                ['site_id' => $sitePerak->id, 'code' => 'S1'],
+                [
+                    'name' => 'Shift 1 Pagi (Perak)',
+                    'start_time' => '05:00:00',
+                    'end_time' => '13:00:00',
+                    'late_tolerance_minutes' => 15,
+                    'is_overnight' => false,
+                    'working_days' => [1, 2, 3, 4, 5, 6],
+                    'is_active' => true,
+                ]
+            );
+            $shiftPerakS2 = Shift::firstOrCreate(
+                ['site_id' => $sitePerak->id, 'code' => 'S2'],
+                [
+                    'name' => 'Shift 2 Sore (Perak)',
+                    'start_time' => '13:00:00',
+                    'end_time' => '21:00:00',
+                    'late_tolerance_minutes' => 15,
+                    'is_overnight' => false,
+                    'working_days' => [1, 2, 3, 4, 5, 6],
+                    'is_active' => true,
+                ]
+            );
+        }
 
-        Shift::firstOrCreate(
-            ['site_id' => $sitePerak?->id, 'code' => 'MALAM'],
-            [
-                'name' => '[CONTOH] Shift Malam Terminal LPG Tj. Perak',
-                'start_time' => '22:00:00',
-                'end_time' => '06:00:00',
-                'late_tolerance_minutes' => 15,
-                'is_overnight' => true,
-                'working_days' => [1, 2, 3, 4, 5, 6, 7],
-                'is_active' => true,
-            ]
-        );
+        // 1b. Terminal LPG MEM Gresik (3 Shift 24 jam termasuk Shift Malam lintas hari; Minggu libur)
+        $shiftGresikP = null;
+        if ($siteGresik) {
+            $shiftGresikP = Shift::firstOrCreate(
+                ['site_id' => $siteGresik->id, 'code' => 'P'],
+                [
+                    'name' => 'Shift 1 Pagi (Gresik)',
+                    'start_time' => '06:00:00',
+                    'end_time' => '14:00:00',
+                    'late_tolerance_minutes' => 15,
+                    'is_overnight' => false,
+                    'working_days' => [1, 2, 3, 4, 5, 6],
+                    'is_active' => true,
+                ]
+            );
+            Shift::firstOrCreate(
+                ['site_id' => $siteGresik->id, 'code' => 'S'],
+                [
+                    'name' => 'Shift 2 Siang (Gresik)',
+                    'start_time' => '14:00:00',
+                    'end_time' => '22:00:00',
+                    'late_tolerance_minutes' => 15,
+                    'is_overnight' => false,
+                    'working_days' => [1, 2, 3, 4, 5, 6],
+                    'is_active' => true,
+                ]
+            );
+            Shift::firstOrCreate(
+                ['site_id' => $siteGresik->id, 'code' => 'M'],
+                [
+                    'name' => 'Shift 3 Malam (Gresik)',
+                    'start_time' => '22:00:00',
+                    'end_time' => '06:00:00',
+                    'late_tolerance_minutes' => 15,
+                    'is_overnight' => true,
+                    'working_days' => [1, 2, 3, 4, 5, 6],
+                    'is_active' => true,
+                ]
+            );
+        }
 
-        // 2. Roster minggu ini & minggu lalu untuk seluruh karyawan aktif berpenempatan
-        $employees = Employee::with('activePlacement')
+        // 1c. Terminal LPG Banyuwangi (2 Shift overlap 11:00–15:00; Minggu libur)
+        $shiftBwiP = null;
+        if ($siteBwi) {
+            $shiftBwiP = Shift::firstOrCreate(
+                ['site_id' => $siteBwi->id, 'code' => 'P'],
+                [
+                    'name' => 'Shift Pagi (Banyuwangi)',
+                    'start_time' => '07:00:00',
+                    'end_time' => '15:00:00',
+                    'late_tolerance_minutes' => 15,
+                    'is_overnight' => false,
+                    'working_days' => [1, 2, 3, 4, 5, 6],
+                    'is_active' => true,
+                ]
+            );
+            Shift::firstOrCreate(
+                ['site_id' => $siteBwi->id, 'code' => 'S'],
+                [
+                    'name' => 'Shift Sore (Banyuwangi)',
+                    'start_time' => '11:00:00',
+                    'end_time' => '19:00:00',
+                    'late_tolerance_minutes' => 15,
+                    'is_overnight' => false,
+                    'working_days' => [1, 2, 3, 4, 5, 6],
+                    'is_active' => true,
+                ]
+            );
+        }
+
+        // 1d. Terminal LPG Manggis (2 Shift overlap 11:00–13:00; Minggu libur)
+        if ($siteManggis) {
+            Shift::firstOrCreate(
+                ['site_id' => $siteManggis->id, 'code' => 'P'],
+                [
+                    'name' => 'Shift Pagi (Manggis)',
+                    'start_time' => '05:00:00',
+                    'end_time' => '13:00:00',
+                    'late_tolerance_minutes' => 15,
+                    'is_overnight' => false,
+                    'working_days' => [1, 2, 3, 4, 5, 6],
+                    'is_active' => true,
+                ]
+            );
+            Shift::firstOrCreate(
+                ['site_id' => $siteManggis->id, 'code' => 'S'],
+                [
+                    'name' => 'Shift Sore (Manggis)',
+                    'start_time' => '11:00:00',
+                    'end_time' => '19:00:00',
+                    'late_tolerance_minutes' => 15,
+                    'is_overnight' => false,
+                    'working_days' => [1, 2, 3, 4, 5, 6],
+                    'is_active' => true,
+                ]
+            );
+        }
+
+        // 2. Roster minggu ini & minggu lalu sesuai pola masing-masing site
+        $employees = Employee::with('activePlacement.site')
             ->where('status', EmployeeStatus::AKTIF->value)
             ->get();
 
@@ -80,22 +201,30 @@ class Stage2Seeder extends Seeder
         $lastWeekStart = $thisWeekStart->copy()->subWeek();
         $attendanceService = app(AttendanceService::class);
 
-        foreach ($employees as $idx => $emp) {
-            $siteId = $emp->activePlacement?->site_id;
-            $assignedShift = ($emp->employee_number === 'EMP-0006' && $sitePerak) ? $shiftSore : $shiftPagi;
+        foreach ($employees as $emp) {
+            $site = $emp->activePlacement?->site;
+            $siteId = $site?->id;
+
+            $assignedShift = match ($site?->code) {
+                'SITE-TLPG-PRK' => ($emp->employee_number === 'EMP-0009' && $shiftPerakS2) ? $shiftPerakS2 : ($shiftPerakS1 ?? $shiftReg),
+                'SITE-TLPG-GRS' => $shiftGresikP ?? $shiftReg,
+                'SITE-TLPG-BWI' => $shiftBwiP ?? $shiftReg,
+                default => $shiftReg,
+            };
+            $workingDays = $assignedShift->working_days ?: [1, 2, 3, 4, 5];
 
             foreach ([$lastWeekStart, $thisWeekStart] as $wStart) {
                 for ($d = 0; $d < 7; $d++) {
                     $date = $wStart->copy()->addDays($d);
-                    $isWeekend = in_array($date->dayOfWeekIso, [6, 7], true);
+                    $isDayOff = ! in_array($date->dayOfWeekIso, $workingDays, true);
 
                     Roster::firstOrCreate(
                         ['employee_id' => $emp->id, 'work_date' => $date->toDateString()],
                         [
                             'site_id' => $siteId,
-                            'shift_id' => $isWeekend ? null : $assignedShift->id,
-                            'is_day_off' => $isWeekend,
-                            'notes' => '[CONTOH] Jadwal mingguan',
+                            'shift_id' => $isDayOff ? null : $assignedShift->id,
+                            'is_day_off' => $isDayOff,
+                            'notes' => $site?->schedule_type === 'shift' ? '[CONTOH] Jadwal shift terminal' : '[CONTOH] Jadwal reguler non-shift',
                             'created_by' => $admin?->id,
                         ],
                     );

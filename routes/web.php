@@ -69,6 +69,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/jadwal', [RosterController::class, 'index'])->name('rosters.index');
             Route::post('/jadwal', [RosterController::class, 'store'])->name('rosters.store');
             Route::post('/jadwal/salin-minggu-lalu', [RosterController::class, 'copyPreviousWeek'])->name('rosters.copy');
+            Route::post('/jadwal/isi-pola', [RosterController::class, 'fillSchedule'])->name('rosters.fill-regular');
 
             Route::get('/tukar-shift', [ShiftSwapController::class, 'index'])->name('shift-swaps.index');
             Route::post('/tukar-shift', [ShiftSwapController::class, 'store'])->name('shift-swaps.store');

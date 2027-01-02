@@ -68,6 +68,7 @@ class SiteController extends Controller
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
             'attendance_radius_meters' => ['required', 'integer', 'min:10', 'max:10000'],
+            'schedule_type' => ['nullable', Rule::in(['non_shift', 'shift'])],
             'supervisor_user_id' => ['nullable', 'exists:users,id'],
             'is_active' => ['boolean'],
         ], [
@@ -77,11 +78,13 @@ class SiteController extends Controller
             'latitude.between' => 'Latitude harus di antara -90 dan 90.',
             'longitude.between' => 'Longitude harus di antara -180 dan 180.',
             'attendance_radius_meters.min' => 'Radius absensi minimal 10 meter.',
+            'schedule_type.in' => 'Pola jadwal harus shift atau non_shift.',
         ]);
 
         $site = Site::create([
             ...$validated,
             'code' => strtoupper(trim($validated['code'])),
+            'schedule_type' => $validated['schedule_type'] ?? 'non_shift',
             'is_active' => $validated['is_active'] ?? true,
         ]);
 
@@ -102,18 +105,20 @@ class SiteController extends Controller
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
             'attendance_radius_meters' => ['required', 'integer', 'min:10', 'max:10000'],
+            'schedule_type' => ['nullable', Rule::in(['non_shift', 'shift'])],
             'supervisor_user_id' => ['nullable', 'exists:users,id'],
             'is_active' => ['boolean'],
         ]);
 
         $old = $site->only([
             'region_id', 'code', 'name', 'address', 'latitude', 'longitude',
-            'attendance_radius_meters', 'supervisor_user_id', 'is_active',
+            'attendance_radius_meters', 'schedule_type', 'supervisor_user_id', 'is_active',
         ]);
 
         $site->update([
             ...$validated,
             'code' => strtoupper(trim($validated['code'])),
+            'schedule_type' => $validated['schedule_type'] ?? $site->schedule_type ?? 'non_shift',
         ]);
 
         AuditLogger::log(

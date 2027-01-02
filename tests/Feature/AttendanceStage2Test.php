@@ -499,4 +499,108 @@ class AttendanceStage2Test extends TestCase
             ->assertOk()
             ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     }
+
+    public function test_per_site_shifts_early_morning_0200_and_monthly_roster_bulk_fill(): void
+    {
+        $this->seed(\Database\Seeders\DatabaseSeeder::class);
+        $this->seed(\Database\Seeders\Stage2Seeder::class);
+
+        $perak = Site::where('code', 'SITE-TLPG-PRK')->firstOrFail();
+        $gresik = Site::where('code', 'SITE-TLPG-GRS')->firstOrFail();
+        $bwi = Site::where('code', 'SITE-TLPG-BWI')->firstOrFail();
+        $manggis = Site::where('code', 'SITE-TLPG-MGS')->firstOrFail();
+        $kr = Site::where('code', 'SITE-KR01')->firstOrFail();
+
+        $this->assertSame('shift', $perak->schedule_type);
+        $this->assertSame('shift', $gresik->schedule_type);
+        $this->assertSame('shift', $bwi->schedule_type);
+        $this->assertSame('shift', $manggis->schedule_type);
+        $this->assertSame('non_shift', $kr->schedule_type);
+
+        // Perak: SD 02:00–10:00, S1 05:00–13:00, S2 13:00–21:00
+        $shiftSd = Shift::where('site_id', $perak->id)->where('code', 'SD')->firstOrFail();
+        $this->assertSame('02:00:00', $shiftSd->start_time);
+        $this->assertSame('10:00:00', $shiftSd->end_time);
+
+        // Gresik: P 06:00–14:00, S 14:00–22:00, M 22:00–06:00 (overnight)
+        $shiftGresikM = Shift::where('site_id', $gresik->id)->where('code', 'M')->firstOrFail();
+        $this->assertTrue($shiftGresikM->is_overnight);
+        $this->assertSame('22:00:00', $shiftGresikM->start_time);
+
+        // Banyuwangi: P 07:00–15:00, S 11:00–19:00
+        $this->assertSame('07:00:00', Shift::where('site_id', $bwi->id)->where('code', 'P')->value('start_time'));
+        $this->assertSame('11:00:00', Shift::where('site_id', $bwi->id)->where('code', 'S')->value('start_time'));
+
+        // Manggis: P 05:00–13:00, S 11:00–19:00
+        $this->assertSame('05:00:00', Shift::where('site_id', $manggis->id)->where('code', 'P')->value('start_time'));
+        $this->assertSame('11:00:00', Shift::where('site_id', $manggis->id)->where('code', 'S')->value('start_time'));
+
+        // Global Non-Shift: REG 08:00–17:00
+        $shiftReg = Shift::whereNull('site_id')->where('code', 'REG')->firstOrFail();
+        $this->assertSame('08:00:00', $shiftReg->start_time);
+
+        // Uji absen shift dini hari 02:00 di Site A: 02:08 tepat waktu, 10:05 pulang pada work_date yang sama
+        Roster::create([
+            'employee_id' => $this->empA->id,
+            'site_id' => $this->siteA->id,
+            'shift_id' => $shiftSd->id,
+            'work_date' => '2027-01-04',
+            'is_day_off' => false,
+        ]);
+
+        Carbon::setTestNow(Carbon::parse('2027-01-04 02:08:00', 'Asia/Jakarta'));
+        $this->actingAs($this->empUserA)->postJson('/absensi', [
+            'type' => 'clock_in',
+            'client_uuid' => Str::uuid()->toString(),
+            'latitude' => -6.2,
+            'longitude' => 106.8,
+            'accuracy_meters' => 10,
+            'selfie' => $this->fakeSelfie(),
+        ])->assertOk()->assertJsonPath('record.status', 'tepat_waktu')->assertJsonPath('record.late_minutes', 0);
+
+        Carbon::setTestNow(Carbon::parse('2027-01-04 10:05:00', 'Asia/Jakarta'));
+        $this->actingAs($this->empUserA)->postJson('/absensi', [
+            'type' => 'clock_out',
+            'client_uuid' => Str::uuid()->toString(),
+            'latitude' => -6.2,
+            'longitude' => 106.8,
+            'accuracy_meters' => 10,
+            'selfie' => $this->fakeSelfie(),
+        ])->assertOk()->assertJsonPath('record.work_date', '2027-01-04');
+        Carbon::setTestNow();
+
+        // Uji tampilan roster bulanan (Januari 2027 = 31 hari)
+        $this->actingAs($this->hr)
+            ->get(route('rosters.index', ['view' => 'month', 'month' => '2027-01']))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('viewMode', 'month')
+                ->where('month', '2027-01')
+                ->has('days', 31)
+            );
+
+        // Uji isi pola otomatis Non-Shift (REG Sen–Jum) untuk seminggu penuh tanpa menimpa sel yang sudah ada
+        $this->actingAs($this->hr)
+            ->post(route('rosters.fill-regular'), [
+                'start_date' => '2027-01-04',
+                'end_date' => '2027-01-10',
+                'shift_id' => $shiftReg->id,
+                'site_id' => $this->siteA->id,
+            ])
+            ->assertRedirect();
+
+        // 2027-01-04 tetap SD (tidak tertimpa!)
+        $this->assertSame(
+            $shiftSd->id,
+            Roster::where('employee_id', $this->empA->id)->where('work_date', '2027-01-04')->value('shift_id')
+        );
+        // 2027-01-05 (Selasa) terisi REG, 2027-01-10 (Minggu) otomatis Libur
+        $this->assertSame(
+            $shiftReg->id,
+            Roster::where('employee_id', $this->empA->id)->where('work_date', '2027-01-05')->value('shift_id')
+        );
+        $this->assertTrue(
+            (bool) Roster::where('employee_id', $this->empA->id)->where('work_date', '2027-01-10')->value('is_day_off')
+        );
+    }
 }

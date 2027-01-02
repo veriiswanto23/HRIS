@@ -40,6 +40,7 @@ export default function Sites({
         latitude: '',
         longitude: '',
         attendance_radius_meters: '150',
+        schedule_type: 'non_shift' as 'shift' | 'non_shift',
         supervisor_user_id: '',
         is_active: true,
     });
@@ -48,7 +49,7 @@ export default function Sites({
         clearErrors();
         setEditing(null);
         reset();
-        setData('attendance_radius_meters', '150');
+        setData((prev) => ({ ...prev, attendance_radius_meters: '150', schedule_type: 'non_shift' }));
         setModalOpen(true);
     };
 
@@ -63,6 +64,7 @@ export default function Sites({
             latitude: String(site.latitude),
             longitude: String(site.longitude),
             attendance_radius_meters: String(site.attendance_radius_meters),
+            schedule_type: site.schedule_type ?? 'non_shift',
             supervisor_user_id: site.supervisor_user_id ? String(site.supervisor_user_id) : '',
             is_active: site.is_active,
         });
@@ -158,6 +160,7 @@ export default function Sites({
                                     <th className="px-5 py-3">Wilayah / Kantor</th>
                                     <th className="px-5 py-3">Koordinat GPS</th>
                                     <th className="px-5 py-3 text-center">Radius</th>
+                                    <th className="px-5 py-3 text-center">Pola Jadwal</th>
                                     <th className="px-5 py-3">Supervisor</th>
                                     <th className="px-5 py-3 text-center">Karyawan</th>
                                     <th className="px-5 py-3">Status</th>
@@ -184,6 +187,11 @@ export default function Sites({
                                         </td>
                                         <td className="px-5 py-3.5 text-center whitespace-nowrap">
                                             <Badge tone="info">{site.attendance_radius_meters} m</Badge>
+                                        </td>
+                                        <td className="px-5 py-3.5 text-center whitespace-nowrap">
+                                            <Badge tone={site.schedule_type === 'shift' ? 'brand' : 'neutral'}>
+                                                {site.schedule_type === 'shift' ? 'Shift' : 'Non-Shift'}
+                                            </Badge>
                                         </td>
                                         <td className="px-5 py-3.5 text-slate-600">
                                             {site.supervisor ? site.supervisor.name : <span className="text-slate-400">—</span>}
@@ -309,6 +317,22 @@ export default function Sites({
                             />
                         </Field>
                     </div>
+
+                    <Field
+                        label="Pola Jadwal Kerja Site"
+                        error={errors.schedule_type}
+                        hint="Pilih Shift untuk terminal dengan roster bergilir, atau Non-Shift untuk jam kerja reguler."
+                        required
+                    >
+                        <select
+                            value={data.schedule_type}
+                            onChange={(e) => setData('schedule_type', e.target.value as 'shift' | 'non_shift')}
+                            className={inputClass}
+                        >
+                            <option value="non_shift">Non-Shift (Jam Kerja Reguler)</option>
+                            <option value="shift">Shift (Roster Bergilir)</option>
+                        </select>
+                    </Field>
 
                     <Field
                         label="Supervisor Penanggung Jawab"

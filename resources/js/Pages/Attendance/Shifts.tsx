@@ -158,9 +158,10 @@ export default function ShiftsPage({
                                 {shifts.data.map((s) => (
                                     <tr key={s.id} className="hover:bg-slate-50/60">
                                         <td className="px-5 py-3.5">
-                                            <div className="flex items-center gap-2">
+                                            <div className="flex flex-wrap items-center gap-2">
                                                 <span className="font-semibold text-slate-900">{s.name}</span>
                                                 {s.is_overnight && <Badge tone="brand">Lintas Hari</Badge>}
+                                                {!s.is_overnight && s.start_time.slice(0, 5) < '05:00' && <Badge tone="info">Dini Hari</Badge>}
                                             </div>
                                             <p className="font-mono text-[11.5px] text-slate-500">{s.code}</p>
                                         </td>

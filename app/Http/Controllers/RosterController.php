@@ -26,21 +26,33 @@ class RosterController extends Controller
     public function index(Request $request): Response
     {
         $user = $request->user();
-        $weekStartInput = $request->string('week_start')->toString();
-        $weekStart = $weekStartInput
-            ? Carbon::parse($weekStartInput, 'Asia/Jakarta')->startOfWeek(Carbon::MONDAY)
-            : now('Asia/Jakarta')->startOfWeek(Carbon::MONDAY);
-        $weekEnd = $weekStart->copy()->endOfWeek(Carbon::SUNDAY);
+        $viewMode = $request->string('view')->toString() === 'month' ? 'month' : 'week';
+        $monthInput = $request->string('month')->toString();
+        $month = preg_match('/^\d{4}-\d{2}$/', $monthInput) ? $monthInput : now('Asia/Jakarta')->format('Y-m');
+
+        if ($viewMode === 'month') {
+            $periodStart = Carbon::createFromFormat('Y-m-d', $month.'-01', 'Asia/Jakarta')->startOfDay();
+            $periodEnd = $periodStart->copy()->endOfMonth()->startOfDay();
+        } else {
+            $weekStartInput = $request->string('week_start')->toString();
+            $periodStart = $weekStartInput
+                ? Carbon::parse($weekStartInput, 'Asia/Jakarta')->startOfWeek(Carbon::MONDAY)
+                : now('Asia/Jakarta')->startOfWeek(Carbon::MONDAY);
+            $periodEnd = $periodStart->copy()->endOfWeek(Carbon::SUNDAY);
+            $month = $periodStart->format('Y-m');
+        }
 
         $days = [];
-        for ($i = 0; $i < 7; $i++) {
-            $d = $weekStart->copy()->addDays($i);
+        $cursor = $periodStart->copy();
+        while ($cursor->lte($periodEnd)) {
             $days[] = [
-                'date' => $d->toDateString(),
-                'label' => $d->translatedFormat('D'),
-                'day_num' => $d->format('d'),
-                'month' => $d->translatedFormat('M'),
+                'date' => $cursor->toDateString(),
+                'label' => $cursor->locale('id')->translatedFormat('D'),
+                'day_num' => $cursor->format('j'),
+                'month' => $cursor->locale('id')->translatedFormat('M'),
+                'is_sunday' => $cursor->dayOfWeekIso === 7,
             ];
+            $cursor->addDay();
         }
 
         $siteId = $request->integer('site_id') ?: null;
@@ -49,7 +61,7 @@ class RosterController extends Controller
         $employeesQuery = Employee::query()
             ->visibleTo($user)
             ->where('status', EmployeeStatus::AKTIF->value)
-            ->with(['position:id,name', 'activePlacement.site:id,code,name'])
+            ->with(['position:id,name', 'activePlacement.site:id,code,name,schedule_type'])
             ->when($siteId, fn ($q) => $q->whereHas('activePlacement', fn ($pq) => $pq->where('site_id', $siteId)))
             ->orderBy('full_name');
 
@@ -58,7 +70,7 @@ class RosterController extends Controller
         $rosters = Roster::query()
             ->with('shift:id,code,name,start_time,end_time,is_overnight')
             ->whereIn('employee_id', $employees->pluck('id'))
-            ->whereBetween('work_date', [$weekStart->toDateString(), $weekEnd->toDateString()])
+            ->whereBetween('work_date', [$periodStart->toDateString(), $periodEnd->toDateString()])
             ->get()
             ->groupBy('employee_id');
 
@@ -89,12 +101,13 @@ class RosterController extends Controller
                 'position_name' => $emp->position?->name,
                 'site_id' => $emp->activePlacement?->site_id,
                 'site_name' => $emp->activePlacement?->site?->name ?? 'Kantor Pusat',
+                'site_schedule_type' => $emp->activePlacement?->site?->schedule_type ?? 'non_shift',
                 'cells' => $cells,
             ];
         })->values();
 
         $sitesQuery = Site::orderBy('name');
-        $shiftsQuery = Shift::where('is_active', true)->orderBy('start_time');
+        $shiftsQuery = Shift::where('is_active', true)->orderByRaw('site_id IS NULL')->orderBy('start_time');
 
         if ($user->role->isScopedSupervisor()) {
             $visibleSiteIds = $user->effectiveVisibleSiteIds();
@@ -108,12 +121,14 @@ class RosterController extends Controller
         }
 
         return Inertia::render('Attendance/Rosters', [
-            'weekStart' => $weekStart->toDateString(),
-            'weekEnd' => $weekEnd->toDateString(),
+            'viewMode' => $viewMode,
+            'month' => $month,
+            'weekStart' => $periodStart->toDateString(),
+            'weekEnd' => $periodEnd->toDateString(),
             'days' => $days,
             'grid' => $grid,
-            'sites' => $user->role->isFieldEmployee() ? [] : $sitesQuery->get(['id', 'code', 'name']),
-            'shifts' => $shiftsQuery->get(['id', 'site_id', 'code', 'name', 'start_time', 'end_time', 'is_overnight']),
+            'sites' => $user->role->isFieldEmployee() ? [] : $sitesQuery->get(['id', 'code', 'name', 'schedule_type']),
+            'shifts' => $shiftsQuery->get(['id', 'site_id', 'code', 'name', 'start_time', 'end_time', 'is_overnight', 'working_days']),
             'filters' => [
                 'site_id' => $siteId,
             ],
@@ -168,6 +183,92 @@ class RosterController extends Controller
         );
 
         return back()->with('success', "Jadwal {$employee->full_name} tanggal {$validated['work_date']} disimpan.");
+    }
+
+    /**
+     * Isi otomatis jadwal kosong untuk rentang tanggal (mingguan/bulanan) sesuai hari kerja shift.
+     * Sangat praktis untuk site Non-Shift (Reguler Sen–Jum) maupun pola awal shift site.
+     */
+    public function fillSchedule(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user->hasRole(UserRole::SUPER_ADMIN, UserRole::HR, UserRole::CONTROL_ROOM, UserRole::COMMAND_CENTER), 403);
+
+        $validated = $request->validate([
+            'start_date' => ['required', 'date'],
+            'end_date' => ['required', 'date', 'after_or_equal:start_date'],
+            'shift_id' => ['required', 'exists:shifts,id'],
+            'site_id' => ['nullable', 'exists:sites,id'],
+        ]);
+
+        $start = Carbon::parse($validated['start_date'], 'Asia/Jakarta')->startOfDay();
+        $end = Carbon::parse($validated['end_date'], 'Asia/Jakarta')->startOfDay();
+        abort_if($start->diffInDays($end) > 62, 422, 'Rentang pengisian otomatis maksimal 62 hari.');
+
+        $shift = Shift::findOrFail($validated['shift_id']);
+        $workingDays = array_map('intval', $shift->working_days ?: [1, 2, 3, 4, 5]);
+
+        $employees = Employee::visibleTo($user)
+            ->where('status', EmployeeStatus::AKTIF->value)
+            ->when($validated['site_id'] ?? null, fn ($q, $siteId) => $q->whereHas('activePlacement', fn ($pq) => $pq->where('site_id', $siteId)))
+            ->get();
+
+        if ($employees->isEmpty()) {
+            return back()->with('warning', 'Tidak ada karyawan aktif yang cocok untuk diisi jadwal.');
+        }
+
+        $created = 0;
+
+        DB::transaction(function () use ($employees, $start, $end, $shift, $workingDays, $user, &$created) {
+            foreach ($employees as $emp) {
+                $cursor = $start->copy();
+                while ($cursor->lte($end)) {
+                    $dateStr = $cursor->toDateString();
+                    $exists = Roster::where('employee_id', $emp->id)->where('work_date', $dateStr)->exists();
+
+                    if (! $exists) {
+                        $placement = $this->attendanceService->activePlacementOnDate($emp->id, $dateStr);
+                        $isDayOff = ! in_array($cursor->dayOfWeekIso, $workingDays, true);
+
+                        Roster::create([
+                            'employee_id' => $emp->id,
+                            'site_id' => $placement?->site_id,
+                            'shift_id' => $isDayOff ? null : $shift->id,
+                            'work_date' => $dateStr,
+                            'is_day_off' => $isDayOff,
+                            'notes' => "Diisi pola {$shift->code}",
+                            'created_by' => $user->id,
+                        ]);
+
+                        $this->attendanceService->recalculateDailySummary($emp->id, $dateStr);
+                        $created++;
+                    }
+
+                    $cursor->addDay();
+                }
+            }
+        });
+
+        AuditLogger::log(
+            action: 'roster_bulk_filled',
+            auditable: 'Roster',
+            newValues: [
+                'start_date' => $start->toDateString(),
+                'end_date' => $end->toDateString(),
+                'shift_id' => $shift->id,
+                'shift_code' => $shift->code,
+                'site_id' => $validated['site_id'] ?? null,
+                'created_count' => $created,
+            ],
+            description: "Mengisi otomatis {$created} sel jadwal kosong dengan pola {$shift->code}",
+            actor: $user,
+        );
+
+        if ($created === 0) {
+            return back()->with('warning', 'Seluruh jadwal pada rentang tanggal tersebut sudah terisi (tidak ada sel yang ditimpa).');
+        }
+
+        return back()->with('success', "Berhasil mengisi {$created} jadwal kosong dengan pola {$shift->code} ({$shift->name}).");
     }
 
     public function copyPreviousWeek(Request $request): RedirectResponse
