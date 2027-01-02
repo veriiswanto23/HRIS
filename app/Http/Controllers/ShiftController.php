@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\UserRole;
 use App\Models\Shift;
 use App\Models\Site;
 use App\Services\AuditLogger;
@@ -19,9 +18,13 @@ class ShiftController extends Controller
         $user = $request->user();
         abort_unless(! $user->role->isFieldEmployee(), 403);
 
-        $siteFilter = $request->integer('site_id') ?: null;
+        $siteFilter = $request->string('site_id')->toString();
+        $search = trim($request->string('search')->toString());
+        $statusFilter = $request->string('status')->toString();
 
-        $query = Shift::query()->with('site:id,code,name');
+        $query = Shift::query()
+            ->with('site:id,code,name,schedule_type')
+            ->withCount('rosters');
 
         if ($user->role->isScopedSupervisor()) {
             $visibleSiteIds = $user->effectiveVisibleSiteIds();
@@ -34,10 +37,20 @@ class ShiftController extends Controller
         }
 
         $shifts = $query
-            ->when($siteFilter, fn ($q) => $q->where('site_id', $siteFilter))
+            ->when($siteFilter === 'global', fn ($q) => $q->whereNull('site_id'))
+            ->when($siteFilter !== '' && $siteFilter !== 'global' && ctype_digit($siteFilter), fn ($q) => $q->where('site_id', (int) $siteFilter))
+            ->when($search !== '', function ($q) use ($search) {
+                $q->where(function ($sub) use ($search) {
+                    $sub->where('code', 'ilike', "%{$search}%")
+                        ->orWhere('name', 'ilike', "%{$search}%");
+                });
+            })
+            ->when($statusFilter === 'active', fn ($q) => $q->where('is_active', true))
+            ->when($statusFilter === 'inactive', fn ($q) => $q->where('is_active', false))
             ->orderByRaw('site_id IS NOT NULL')
+            ->orderBy('site_id')
             ->orderBy('start_time')
-            ->paginate(15)
+            ->paginate(20)
             ->withQueryString();
 
         $sitesQuery = Site::orderBy('name');
@@ -48,9 +61,11 @@ class ShiftController extends Controller
 
         return Inertia::render('Attendance/Shifts', [
             'shifts' => $shifts,
-            'sites' => $sitesQuery->get(['id', 'code', 'name']),
+            'sites' => $sitesQuery->get(['id', 'code', 'name', 'schedule_type']),
             'filters' => [
-                'site_id' => $siteFilter,
+                'site_id' => $siteFilter !== '' ? $siteFilter : null,
+                'search' => $search,
+                'status' => $statusFilter !== '' ? $statusFilter : null,
             ],
         ]);
     }
@@ -126,6 +141,9 @@ class ShiftController extends Controller
             'working_days' => ['required', 'array', 'min:1'],
             'working_days.*' => ['integer', 'between:1,7'],
             'is_active' => ['boolean'],
+        ], [
+            'code.unique' => 'Kode shift sudah digunakan pada site/cakupan tersebut.',
+            'working_days.required' => 'Pilih minimal satu hari kerja.',
         ]);
 
         $old = $shift->only(['site_id', 'code', 'name', 'start_time', 'end_time', 'late_tolerance_minutes', 'is_overnight', 'working_days', 'is_active']);

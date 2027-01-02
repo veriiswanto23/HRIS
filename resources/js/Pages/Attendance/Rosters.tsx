@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { router, useForm } from '@inertiajs/react';
-import { CalendarDays, ChevronLeft, ChevronRight, Copy, Sparkles } from 'lucide-react';
+import { Link, router, useForm } from '@inertiajs/react';
+import { CalendarDays, ChevronLeft, ChevronRight, Clock, Copy, Sparkles } from 'lucide-react';
 import AppLayout from '@/Layouts/AppLayout';
 import { Badge, Button, Card, Field, Modal, inputClass } from '@/Components/UI';
 import { formatDateId, formatPeriodId } from '@/lib/format';
@@ -245,6 +245,13 @@ export default function RostersPage({
             actions={
                 canManage ? (
                     <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                            href={route('shifts.index', siteFilter ? { site_id: siteFilter } : undefined)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[12.5px] font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+                        >
+                            <Clock className="h-3.5 w-3.5" />
+                            <span>Master Shift</span>
+                        </Link>
                         <Button size="sm" variant="secondary" onClick={openFillModal}>
                             <Sparkles className="h-3.5 w-3.5" />
                             Isi Pola Otomatis
