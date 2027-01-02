@@ -33,11 +33,23 @@ class Jan2027RosterSeeder extends Seeder
     {
         $adminId = User::where('role', 'super_admin')->value('id');
 
-        // Pastikan master minimal tersedia agar seeder mandiri & aman dijalankan langsung
-        $office = Office::firstOrCreate(
-            ['code' => 'KTR-REG'],
-            ['name' => 'Kantor Regional', 'address' => 'Surabaya, Jawa Timur', 'is_active' => true]
-        );
+        // Pastikan master minimal tersedia (aman untuk record yang pernah di-soft-delete!)
+        $office = Office::withTrashed()->where('code', 'KTR-REG')->first();
+        if ($office) {
+            if ($office->trashed()) {
+                $office->restore();
+            }
+            if (! $office->is_active) {
+                $office->update(['is_active' => true]);
+            }
+        } else {
+            $office = Office::orderBy('id')->first() ?? Office::create([
+                'code' => 'KTR-REG',
+                'name' => 'Kantor Regional',
+                'address' => 'Surabaya, Jawa Timur',
+                'is_active' => true,
+            ]);
+        }
 
         $regionDefs = [
             'WIL-TLPG-MGS' => ['name' => 'Terminal LPG Manggis', 'desc' => 'Terminal LPG Manggis, Karangasem, Bali'],
@@ -47,10 +59,24 @@ class Jan2027RosterSeeder extends Seeder
         ];
         $regions = [];
         foreach ($regionDefs as $code => $def) {
-            $regions[$code] = Region::firstOrCreate(
-                ['code' => $code],
-                ['office_id' => $office->id, 'name' => $def['name'], 'description' => $def['desc'], 'is_active' => true]
-            );
+            $reg = Region::withTrashed()->where('code', $code)->first();
+            if ($reg) {
+                if ($reg->trashed()) {
+                    $reg->restore();
+                }
+                if (! $reg->is_active) {
+                    $reg->update(['is_active' => true]);
+                }
+            } else {
+                $reg = Region::create([
+                    'code' => $code,
+                    'office_id' => $office->id,
+                    'name' => $def['name'],
+                    'description' => $def['desc'],
+                    'is_active' => true,
+                ]);
+            }
+            $regions[$code] = $reg;
         }
 
         $siteDefs = [
@@ -61,9 +87,24 @@ class Jan2027RosterSeeder extends Seeder
         ];
         $sites = [];
         foreach ($siteDefs as $code => $s) {
-            $sites[$code] = Site::firstOrCreate(
-                ['code' => $code],
-                [
+            $site = Site::withTrashed()->where('code', $code)->first();
+            if ($site) {
+                if ($site->trashed()) {
+                    $site->restore();
+                }
+                $updates = [];
+                if ($site->schedule_type !== 'shift') {
+                    $updates['schedule_type'] = 'shift';
+                }
+                if (! $site->is_active) {
+                    $updates['is_active'] = true;
+                }
+                if (! empty($updates)) {
+                    $site->update($updates);
+                }
+            } else {
+                $site = Site::create([
+                    'code' => $code,
                     'region_id' => $regions[$s['region']]->id,
                     'name' => $s['name'],
                     'address' => $s['address'],
@@ -72,19 +113,34 @@ class Jan2027RosterSeeder extends Seeder
                     'attendance_radius_meters' => $s['radius'],
                     'schedule_type' => 'shift',
                     'is_active' => true,
-                ]
-            );
-            if ($sites[$code]->schedule_type !== 'shift') {
-                $sites[$code]->update(['schedule_type' => 'shift']);
+                ]);
             }
+            $site->loadMissing('region');
+            $sites[$code] = $site;
         }
 
-        $deptOps = Department::firstOrCreate(['code' => 'OPS'], ['name' => 'Operasional Terminal', 'description' => 'Monitoring & dukungan operasional lokasi terminal']);
-        $deptTek = Department::firstOrCreate(['code' => 'TEK'], ['name' => 'Teknik Cam / GPS', 'description' => 'Pemeliharaan perangkat kamera & GPS lapangan']);
+        $deptOps = Department::withTrashed()->where('code', 'OPS')->first()
+            ?? Department::create(['code' => 'OPS', 'name' => 'Operasional Terminal', 'description' => 'Monitoring & dukungan operasional lokasi terminal']);
+        if ($deptOps->trashed()) {
+            $deptOps->restore();
+        }
+        $deptTek = Department::withTrashed()->where('code', 'TEK')->first()
+            ?? Department::create(['code' => 'TEK', 'name' => 'Teknik Cam / GPS', 'description' => 'Pemeliharaan perangkat kamera & GPS lapangan']);
+        if ($deptTek->trashed()) {
+            $deptTek->restore();
+        }
         $depts = ['OPS' => $deptOps, 'TEK' => $deptTek];
 
-        $posCr = Position::firstOrCreate(['code' => 'CTRL-RM'], ['department_id' => $deptOps->id, 'name' => 'Control Room', 'level' => 4]);
-        $posTek = Position::firstOrCreate(['code' => 'TEK-CG'], ['department_id' => $deptTek->id, 'name' => 'Teknisi Cam / GPS', 'level' => 5]);
+        $posCr = Position::withTrashed()->where('code', 'CTRL-RM')->first()
+            ?? Position::create(['code' => 'CTRL-RM', 'department_id' => $deptOps->id, 'name' => 'Control Room', 'level' => 4]);
+        if ($posCr->trashed()) {
+            $posCr->restore();
+        }
+        $posTek = Position::withTrashed()->where('code', 'TEK-CG')->first()
+            ?? Position::create(['code' => 'TEK-CG', 'department_id' => $deptTek->id, 'name' => 'Teknisi Cam / GPS', 'level' => 5]);
+        if ($posTek->trashed()) {
+            $posTek->restore();
+        }
         $positions = ['CTRL-RM' => $posCr, 'TEK-CG' => $posTek];
 
         // Pastikan Master Shift ke-4 terminal tersedia
@@ -103,9 +159,18 @@ class Jan2027RosterSeeder extends Seeder
         $shifts = [];
         foreach ($shiftDefs as $sd) {
             $site = $sites[$sd['site']];
-            $shifts[$sd['site']][$sd['code']] = Shift::firstOrCreate(
-                ['site_id' => $site->id, 'code' => $sd['code']],
-                [
+            $shift = Shift::withTrashed()->where('site_id', $site->id)->where('code', $sd['code'])->first();
+            if ($shift) {
+                if ($shift->trashed()) {
+                    $shift->restore();
+                }
+                if (! $shift->is_active) {
+                    $shift->update(['is_active' => true]);
+                }
+            } else {
+                $shift = Shift::create([
+                    'site_id' => $site->id,
+                    'code' => $sd['code'],
                     'name' => $sd['name'],
                     'start_time' => $sd['start'],
                     'end_time' => $sd['end'],
@@ -113,8 +178,9 @@ class Jan2027RosterSeeder extends Seeder
                     'is_overnight' => $sd['overnight'],
                     'working_days' => [1, 2, 3, 4, 5, 6],
                     'is_active' => true,
-                ]
-            );
+                ]);
+            }
+            $shifts[$sd['site']][$sd['code']] = $shift;
         }
 
         // Data karyawan & matriks jadwal 1–31 Januari 2027 sesuai 4 PDF yang diunggah
@@ -324,9 +390,14 @@ class Jan2027RosterSeeder extends Seeder
             $dept = $depts[$row['dept_code']];
             $pos = $positions[$row['pos_code']];
 
-            $emp = Employee::firstOrCreate(
-                ['employee_number' => $row['employee_number']],
-                [
+            $emp = Employee::withTrashed()->where('employee_number', $row['employee_number'])->first();
+            if ($emp) {
+                if ($emp->trashed()) {
+                    $emp->restore();
+                }
+            } else {
+                $emp = Employee::create([
+                    'employee_number' => $row['employee_number'],
                     'full_name' => $row['full_name'],
                     'join_date' => '2026-01-01',
                     'status' => EmployeeStatus::AKTIF,
@@ -335,8 +406,8 @@ class Jan2027RosterSeeder extends Seeder
                     'contract_end_date' => '2027-12-31',
                     'department_id' => $dept->id,
                     'position_id' => $pos->id,
-                ]
-            );
+                ]);
+            }
 
             if (! $emp->contracts()->exists()) {
                 EmployeeContract::create([
@@ -354,7 +425,7 @@ class Jan2027RosterSeeder extends Seeder
             if (! $emp->activePlacement()->exists()) {
                 EmployeePlacement::create([
                     'employee_id' => $emp->id,
-                    'office_id' => $office->id,
+                    'office_id' => $site->region?->office_id ?? $office->id,
                     'region_id' => $site->region_id,
                     'site_id' => $site->id,
                     'department_id' => $dept->id,

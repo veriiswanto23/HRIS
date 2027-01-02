@@ -635,8 +635,12 @@ class AttendanceStage2Test extends TestCase
         $this->assertSame('S2', Roster::with('shift')->where('employee_id', $prk01->id)->where('work_date', '2027-01-01')->first()->shift?->code);
         $this->assertSame('S1', Roster::with('shift')->where('employee_id', $prk01->id)->where('work_date', '2027-01-11')->first()->shift?->code);
 
-        // Idempotensi: dijalankan ulang tidak menambah duplikasi
+        // Idempotensi: dijalankan ulang (termasuk jika wilayah/site pernah di-soft-delete!) tidak error duplicate key
+        $manggis->delete();
+        Region::where('code', 'WIL-TLPG-MGS')->firstOrFail()->delete();
         $this->seed(\Database\Seeders\Jan2027RosterSeeder::class);
+        $this->assertFalse(Region::where('code', 'WIL-TLPG-MGS')->firstOrFail()->trashed());
+        $this->assertFalse(Site::where('code', 'SITE-TLPG-MGS')->firstOrFail()->trashed());
         $this->assertSame(
             682,
             Roster::whereIn('employee_id', $jan2027EmpIds)
